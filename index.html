@@ -1,0 +1,1789 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Archivo Central 2025 — Consulta 1 (Supabase)</title>
+<style>
+  :root {
+    --bg: #f4f6f9;
+    --surface: #ffffff;
+    --border: #e2e8f0;
+    --text: #1e293b;
+    --muted: #64748b;
+    --primary: #1d4ed8;
+    --primary-soft: #eff6ff;
+    --green-bg: #dcfce7;
+    --green-tx: #166534;
+    --amber-bg: #fef3c7;
+    --amber-tx: #92400e;
+    --red-bg: #fee2e2;
+    --red-tx: #991b1b;
+    --purple-bg: #f3e8ff;
+    --purple-tx: #6b21a8;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    font-size: 13px;
+  }
+  header {
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+    padding: 16px 24px;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    position: sticky;
+    top: 0;
+    z-index: 20;
+  }
+  .title-block h1 {
+    margin: 0;
+    font-size: 18px;
+    font-weight: 700;
+    color: #0f172a;
+  }
+  .title-block p {
+    margin: 2px 0 0;
+    font-size: 12px;
+    color: var(--muted);
+  }
+  .count-pill {
+    display: inline-flex;
+    align-items: center;
+    padding: 6px 12px;
+    border-radius: 999px;
+    background: var(--primary-soft);
+    color: var(--primary);
+    border: 1px solid #bfdbfe;
+    font-size: 12px;
+    font-weight: 700;
+    white-space: nowrap;
+  }
+  .controls {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px;
+  }
+  input[type="search"], input[type="date"], select {
+    padding: 8px 12px;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    font-size: 13px;
+    background: #fff;
+    color: var(--text);
+    outline: none;
+  }
+  input[type="search"] { width: 230px; }
+  input[type="date"] { width: 140px; }
+  #cotSearchInput { width: 175px; }
+  input[type="search"]:focus, input[type="date"]:focus, select:focus {
+    border-color: var(--primary);
+    box-shadow: 0 0 0 3px rgba(29, 78, 216, 0.12);
+  }
+  .date-group {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 12px;
+    color: var(--muted);
+  }
+  .clear-btn {
+    padding: 8px 12px;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    background: #f8fafc;
+    color: var(--text);
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  .clear-btn:hover { background: #e2e8f0; }
+  .num-cell { text-align: right; font-variant-numeric: tabular-nums; }
+  .diff-pos { color: #166534; font-weight: 600; }
+  .diff-neg { color: #991b1b; font-weight: 600; }
+  .proc-cell { text-align: center; }
+  .proc-label {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    cursor: pointer;
+    padding: 2px 8px;
+    border-radius: 999px;
+    border: 1px solid var(--border);
+    background: #f8fafc;
+    font-size: 11px;
+    font-weight: 600;
+    user-select: none;
+  }
+  .proc-label.is-checked {
+    background: var(--green-bg);
+    color: var(--green-tx);
+    border-color: #86efac;
+  }
+  .proc-toggle {
+    cursor: pointer;
+    accent-color: #16a34a;
+    width: 14px;
+    height: 14px;
+    margin: 0;
+  }
+  .stats-bar {
+    padding: 10px 24px;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    font-size: 12px;
+    color: var(--muted);
+  }
+  .table-wrap {
+    margin: 0 24px 20px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    overflow: auto;
+    max-height: calc(100vh - 185px);
+    box-shadow: 0 1px 3px rgba(15, 23, 42, 0.05);
+  }
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    white-space: nowrap;
+  }
+  thead th {
+    position: sticky;
+    top: 0;
+    background: #f8fafc;
+    color: #334155;
+    font-weight: 600;
+    text-align: left;
+    padding: 10px 12px;
+    border-bottom: 1px solid var(--border);
+    font-size: 12px;
+    z-index: 5;
+    cursor: pointer;
+    user-select: none;
+    transition: background 0.15s ease;
+  }
+  thead th:hover {
+    background: #e2e8f0;
+  }
+  thead th .sort-ind {
+    margin-left: 6px;
+    font-size: 10px;
+    color: var(--primary);
+  }
+  tbody td {
+    padding: 8px 12px;
+    border-bottom: 1px solid #f1f5f9;
+    vertical-align: middle;
+  }
+  tbody tr:hover { background: #f8fafc; }
+  tbody tr.selected-row {
+    background: #dbeafe !important;
+  }
+  tbody tr.selected-row td:first-child {
+    box-shadow: inset 4px 0 0 #1d4ed8;
+  }
+  .badge {
+    display: inline-block;
+    padding: 2px 8px;
+    border-radius: 999px;
+    font-size: 11px;
+    font-weight: 600;
+  }
+  .badge-green { background: var(--green-bg); color: var(--green-tx); }
+  .badge-amber { background: var(--amber-bg); color: var(--amber-tx); }
+  .badge-red { background: var(--red-bg); color: var(--red-tx); }
+  .link-btn {
+    background: var(--primary-soft);
+    color: var(--primary);
+    border: 1px solid #bfdbfe;
+    border-radius: 6px;
+    padding: 3px 8px;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    transition: all 0.15s ease;
+  }
+  .link-btn:hover {
+    background: var(--primary);
+    color: #fff;
+    border-color: var(--primary);
+  }
+  .link-btn.client-btn {
+    background: var(--purple-bg);
+    color: var(--purple-tx);
+    border-color: #e9d5ff;
+  }
+  .link-btn.client-btn:hover {
+    background: #7e22ce;
+    color: #fff;
+    border-color: #7e22ce;
+  }
+  .ext-link {
+    color: var(--primary);
+    text-decoration: none;
+    font-weight: 500;
+  }
+  .ext-link:hover { text-decoration: underline; }
+  .pagination {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .pagination button {
+    padding: 6px 12px;
+    border: 1px solid var(--border);
+    background: #fff;
+    border-radius: 6px;
+    cursor: pointer;
+    font-size: 12px;
+    color: var(--text);
+  }
+  .pagination button:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+  }
+  /* Modal */
+  .modal-backdrop {
+    position: fixed;
+    inset: 0;
+    background: rgba(15, 23, 42, 0.55);
+    display: none;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+    z-index: 100;
+  }
+  .modal-backdrop.open { display: flex; }
+  .modal {
+    background: var(--surface);
+    border-radius: 12px;
+    width: 100%;
+    max-width: 1120px;
+    max-height: 88vh;
+    display: flex;
+    flex-direction: column;
+    box-shadow: 0 20px 50px rgba(15, 23, 42, 0.25);
+    overflow: hidden;
+  }
+  .modal-header {
+    padding: 16px 20px;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    background: #f8fafc;
+  }
+  .modal-header h2 {
+    margin: 0;
+    font-size: 16px;
+    color: #0f172a;
+  }
+  .modal-subtitle {
+    font-size: 12px;
+    color: var(--muted);
+    margin-top: 2px;
+  }
+  .close-btn {
+    border: 1px solid var(--border);
+    background: #fff;
+    border-radius: 8px;
+    padding: 6px 12px;
+    cursor: pointer;
+    font-weight: 600;
+    color: var(--text);
+  }
+  .close-btn:hover { background: #f1f5f9; }
+  .modal-body {
+    padding: 18px 20px;
+    overflow: auto;
+  }
+  .summary-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+    gap: 10px;
+    margin-bottom: 16px;
+  }
+  .summary-card {
+    background: #f8fafc;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 10px 12px;
+  }
+  .summary-card .lbl { font-size: 11px; color: var(--muted); }
+  .summary-card .val { font-size: 15px; font-weight: 700; margin-top: 2px; color: #0f172a; }
+  .kv-card {
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 14px;
+    margin-bottom: 14px;
+    background: #fff;
+  }
+  .kv-card h3 {
+    margin: 0 0 10px;
+    font-size: 13px;
+    color: var(--primary);
+  }
+  .kv-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+    gap: 8px 14px;
+  }
+  .kv-item .k { font-size: 11px; color: var(--muted); }
+  .kv-item .v { font-size: 12px; font-weight: 600; color: var(--text); word-break: break-word; white-space: normal; }
+  .modal-table-wrap {
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    overflow: auto;
+    max-height: 52vh;
+  }
+  .modal.modal-wide {
+    width: 98vw;
+    max-width: 98vw;
+    height: 94vh;
+    max-height: 94vh;
+  }
+  .modal.modal-wide .modal-body {
+    padding: 14px 18px;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+  .modal.modal-wide .dual-tables-grid {
+    flex: 1;
+    min-height: 0;
+    height: 100%;
+  }
+  .modal.modal-wide .panel-box {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    min-height: 0;
+  }
+  .modal.modal-wide .panel-box .modal-table-wrap {
+    flex: 1;
+    min-height: 0;
+    max-height: none;
+  }
+  .dual-tables-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 16px;
+    align-items: stretch;
+  }
+  @media (max-width: 1024px) {
+    .dual-tables-grid {
+      grid-template-columns: 1fr;
+    }
+    .modal.modal-wide .modal-body {
+      overflow: auto;
+    }
+    .modal.modal-wide .panel-box .modal-table-wrap {
+      max-height: 45vh;
+    }
+  }
+  .panel-box {
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    background: #fff;
+    overflow: hidden;
+    min-width: 0;
+  }
+  .panel-title {
+    padding: 10px 14px;
+    background: #f8fafc;
+    border-bottom: 1px solid var(--border);
+    font-size: 13px;
+    font-weight: 700;
+    color: #0f172a;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .panel-title span.panel-count {
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--muted);
+  }
+  .panel-toolbar {
+    padding: 8px 12px;
+    background: #ffffff;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+  }
+  .panel-toolbar input[type="search"] {
+    flex: 1;
+    min-width: 160px;
+    width: auto;
+    padding: 6px 10px;
+    font-size: 12px;
+  }
+  .panel-toolbar select {
+    padding: 6px 10px;
+    font-size: 12px;
+  }
+  .panel-box .modal-table-wrap {
+    border: none;
+    border-radius: 0;
+    max-height: 50vh;
+  }
+  tbody tr.modal-selected-row {
+    background: #dbeafe !important;
+    box-shadow: inset 4px 0 0 #1d4ed8 !important;
+    outline: 2px solid #1d4ed8;
+    outline-offset: -2px;
+  }
+  th.cmp-col-th {
+    background: #eff6ff !important;
+    color: #1e40af !important;
+    border-bottom: 2px solid #2563eb !important;
+  }
+  th.cmp-col-th:hover {
+    background: #dbeafe !important;
+  }
+  td.cmp-col-td {
+    background-image: linear-gradient(rgba(37, 99, 235, 0.06), rgba(37, 99, 235, 0.06));
+    font-weight: 600;
+  }
+  .match-badge {
+    display: inline-block;
+    padding: 2px 7px;
+    border-radius: 999px;
+    font-size: 11px;
+    font-weight: 700;
+    border: 1px solid rgba(15, 23, 42, 0.15);
+    white-space: nowrap;
+  }
+  .legend-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    margin-bottom: 12px;
+    padding: 8px 12px;
+    background: #f8fafc;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    font-size: 12px;
+    color: var(--muted);
+  }
+  .cmp-controls {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px;
+  }
+  .cmp-check {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 10px;
+    border-radius: 999px;
+    border: 1px solid var(--border);
+    background: #fff;
+    color: var(--text);
+    font-weight: 600;
+    cursor: pointer;
+    user-select: none;
+  }
+  .cmp-check:has(input:checked) {
+    background: var(--primary-soft);
+    color: var(--primary);
+    border-color: #bfdbfe;
+  }
+  .cmp-check input {
+    margin: 0;
+    cursor: pointer;
+    accent-color: var(--primary);
+  }
+  .cmp-count {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 20px;
+    padding: 1px 6px;
+    border-radius: 999px;
+    background: #e2e8f0;
+    color: #334155;
+    font-size: 11px;
+    font-weight: 700;
+  }
+  .cmp-check:has(input:checked) .cmp-count {
+    background: var(--primary);
+    color: #fff;
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="title-block">
+    <h1>Archivo Central 2025 — Consulta 1</h1>
+    <p>Haz clic en los enlaces de <strong>N° DOCUMENTO</strong> (Facturación) o <strong>CLIENTE</strong> (Consulta_Pagos: PAGOS SAP y PAGOS ODOO) para ver el detalle en modal.</p>
+  </div>
+  <div class="controls">
+    <span id="filteredBadge" class="count-pill">Conectando a Supabase...</span>
+    <input type="search" id="searchInput" placeholder="Buscar por documento, VIM, cotización, cliente..." />
+    <div class="date-group">
+      <span>Desde</span>
+      <input type="date" id="dateFrom" title="Fecha desde (Content.FECHA)" />
+      <span>Hasta</span>
+      <input type="date" id="dateTo" title="Fecha hasta (Content.FECHA)" />
+    </div>
+    <select id="statusFilter">
+      <option value="">Todos los estatus</option>
+    </select>
+    <select id="cotFilter">
+      <option value="">Todas las cotizaciones</option>
+      <option value="__NONE__">Sin cotización (#N/A, 0, vacío)</option>
+      <option value="__HAS__">Con cotización</option>
+    </select>
+    <input type="search" id="cotSearchInput" list="cotDatalist" placeholder="Cotización específica..." />
+    <datalist id="cotDatalist"></datalist>
+    <select id="linkFilter">
+      <option value="">Todos los registros</option>
+      <option value="fact">Solo con Factura vinculada</option>
+      <option value="ant">Solo con Anticipos vinculados</option>
+      <option value="both">Con Factura y Anticipos</option>
+    </select>
+    <select id="pageSizeSelect">
+      <option value="50">50 por página</option>
+      <option value="100" selected>100 por página</option>
+      <option value="250">250 por página</option>
+    </select>
+    <button type="button" id="clearFiltersBtn" class="clear-btn">Limpiar</button>
+  </div>
+</header>
+
+<div class="stats-bar">
+  <div id="statsText">Cargando registros desde Supabase...</div>
+  <div class="pagination">
+    <button id="prevBtn" disabled>← Anterior</button>
+    <span id="pageInfo">Página 1</span>
+    <button id="nextBtn" disabled>Siguiente →</button>
+  </div>
+</div>
+
+<div class="table-wrap">
+  <table id="mainTable">
+    <thead><tr id="tableHead"></tr></thead>
+    <tbody id="tableBody">
+      <tr><td colspan="19" style="text-align:center;padding:32px;color:#64748b;">Cargando datos desde Supabase...</td></tr>
+    </tbody>
+  </table>
+</div>
+
+<div class="modal-backdrop" id="modalBackdrop">
+  <div class="modal" id="Consulta_Pagos" role="dialog" aria-modal="true">
+    <div class="modal-header">
+      <div>
+        <h2 id="modalTitle">Detalle</h2>
+        <div class="modal-subtitle" id="modalSubtitle"></div>
+      </div>
+      <button class="close-btn" id="closeModalBtn">Cerrar (Esc)</button>
+    </div>
+    <div class="modal-body" id="modalBody"></div>
+  </div>
+</div>
+
+<script>
+const SUPABASE_URL = "https://fnqvazswistznaknuweq.supabase.co";
+const SUPABASE_KEY = "sb_publishable_wShs0OXwP1WJ6kztB6Z3ZQ_EsRN1_YS";
+
+const C_COLS = [
+  "content_n", "content_clase", "content_fecha", "content_n_documento",
+  "vim", "cotizacion", "content_cliente", "content_estatus",
+  "content_fisico", "content_comentario", "content_cotizacion", "content_observ",
+  "name", "enlace_odoo_compras_directas", "enlace_odoo_cuentas_por_cobrar", "content_n_documento_2"
+];
+const C_HEADERS = [
+  "Content.N°", "Content.CLASE", "Content.FECHA", "Content.N° DOCUMENTO",
+  "VIM", "Cotización", "Content.CLIENTE", "Content.ESTATUS",
+  "Content.FISICO", "Content.COMENTARIO", "Content.COTIZACION", "Content.OBSERV",
+  "Name", "Enlace a Odoo a Compras Directas", "Enlace a Odoo a Cuentas por Cobrar", "Content.N° DOCUMENTO"
+];
+
+const F_COLS = [
+  "mes", "archivo_origen", "hoja_origen", "n", "clase", "fecha", "n_documento", "n_control",
+  "serie", "credito_reserva_de_dominio", "cliente", "cliente_principal", "pedido2", "entrega2",
+  "modelo", "color", "placa", "serial_carroceria", "precio_base_usd", "iva_usd",
+  "total_factura_usd", "referencia", "tasa_de_cambio", "precio_base_bs", "iva_bs",
+  "combo_intt_bs", "total_factura_bs", "comentarios", "pedido3", "entrega3",
+  "columna2", "columna3", "monto_cancelado_dolares", "monto_cancelado_bolivares",
+  "compensacion", "concesionario_guia_de_despacho", "lote_sap", "combo_intt_usd"
+];
+const F_HEADERS = [
+  "MES", "ARCHIVO ORIGEN", "HOJA ORIGEN", "N°", "CLASE", "FECHA", "N° DOCUMENTO", "N° CONTROL",
+  "SERIE", "CRÉDITO / RESERVA DE DOMINIO", "CLIENTE", "CLIENTE PRINCIPAL", "PEDIDO2", "ENTREGA2",
+  "MODELO", "COLOR", "PLACA", "SERIAL CARROCERIA", "PRECIO BASE $", "IVA $",
+  "TOTAL FACTURA $", "REFERENCIA", "TASA DE CAMBIO", "PRECIO BASE BS.", "IVA BS",
+  "COMBO INTT (BS)", "TOTAL FACTURA BS", "COMENTARIOS", "PEDIDO3", "ENTREGA3",
+  "Columna2", "Columna3", "MONTO CANCELADO EN DOLARES ($)", "MONTO CANCELADO EN BOLIVARES (Bs.S)",
+  "COMPENSACION", "CONCESIONARIO / GUIA DE DESPACHO", "LOTE SAP", "COMBO INTT ($)"
+];
+
+const A_COLS = [
+  "codigo_cliente_cuenta", "nombre_cliente", "rif", "div", "asignacion", "lib_mayor",
+  "n_doc", "cla", "factura", "fecha_doc", "fe_contab", "i", "ve",
+  "importe_en_ml", "ml", "importe_en_ml3", "ml3", "texto",
+  "compens", "doc_comp", "ejerc_mes", "imp_ret_imp", "demora"
+];
+const A_HEADERS = [
+  "Codigo Cliente (Cuenta)", "Nombre Cliente", "RIF", "Div.", "Asignación", "Lib.mayor",
+  "Nº doc.", "Cla", "Factura", "Fecha doc.", "Fe.contab.", "I", "Ve",
+  "Importe en ML", "ML", "Importe en ML3", "ML3", "Texto",
+  "Compens.", "Doc.comp.", "Ejerc./mes", "ImpRetImp", "Demora"
+];
+
+const COT_COLS = [
+  "anio_archivo", "trimestre", "cotizacion", "fecha_de_venta", "cliente", "rif",
+  "linea_cotizacion_modelo", "linea_cotizacion_unidades", "linea_cotizacion_colores_del_modelo",
+  "linea_cotizacion_vehiculo", "placa", "vin", "serial_del_motor", "linea_cotizacion",
+  "linea_cotizacion_lotes_lote", "linea_cotizacion_lotes_total_vehiculos_asignados",
+  "total_a_pagar", "cuotas_pagos_pendientes_total_cancelado", "cuotas_fecha_limite", "estatus",
+  "cuotas_monto_de_la_cuota", "cuotas_monto_de_las_subcuotas", "cuotas_monto_total",
+  "cuotas_monto_por_cobrar", "cuotas_monto_pagado", "cuotas_pagos_confirmados_fecha_del_pago",
+  "monto_cancelado", "cuotas_pagos_confirmados_total_cancelado_usd",
+  "cuotas_pagos_confirmados_bancarizacion", "cuotas_pagos_confirmados_igtf",
+  "cuotas_pagos_confirmados_monto_total_usd", "cuotas_pagos_confirmados_referencia",
+  "cuotas_pagos_confirmados_cuenta_a_la_que_cancelo", "cuotas_pagos_confirmados_metodo_de_pago",
+  "linea_cotizacion_lotes"
+];
+const COT_HEADERS = [
+  "Año Archivo", "Trimestre", "Cotización", "Fecha de venta", "Cliente", "RIF",
+  "Modelo", "Unidades", "Color", "Vehículo", "Placa", "VIN", "Serial del Motor",
+  "Línea de cotización", "Lote", "Vehículos asignados", "Total a Pagar",
+  "Pagos pendientes/Total Cancelado", "Fecha límite", "Estatus",
+  "Monto Cuota", "Monto Subcuotas", "Monto Total Cuota", "Monto por Cobrar",
+  "Monto Pagado", "Fecha del pago", "Monto cancelado", "Total Cancelado ($)",
+  "Bancarización", "IGTF", "Monto total ($)", "Referencia",
+  "Cuenta a la que canceló", "Método de pago", "Lotes"
+];
+const COT_DATE_IDXS = new Set([3, 18, 25]);
+const COT_NUM_IDXS = new Set([16, 17, 20, 21, 22, 23, 24, 26, 27, 28, 29, 30]);
+
+const DATA = {
+  cHeaders: C_HEADERS,
+  fHeaders: F_HEADERS,
+  aHeaders: A_HEADERS,
+  cotHeaders: COT_HEADERS,
+  cRows: [],
+  factMap: Object.create(null),
+  anticiposMap: Object.create(null),
+  cotizacionesMap: Object.create(null),
+  cById: new Map(),
+  aById: new Map()
+};
+
+function normDoc(v) {
+  if (v === null || v === undefined) return "";
+  return String(v).replace(/-/g, "").trim();
+}
+function normName(v) {
+  if (v === null || v === undefined) return "";
+  return String(v)
+    .trim()
+    .toUpperCase()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/[.,;:'"´`\-]/g, "")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+function esc(s) {
+  return String(s ?? "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
+}
+function fmtNum(n) {
+  const num = Number(n);
+  if (Number.isNaN(num)) return esc(n);
+  return num.toLocaleString("es-VE", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+}
+function fmtDisplayDate(dStr) {
+  if (!dStr) return "";
+  const m = String(dStr).trim().match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  return m ? `${m[3]}/${m[2]}/${m[1]}` : String(dStr);
+}
+function toIsoDate(dStr) {
+  if (!dStr) return "";
+  const s = String(dStr).trim();
+  if (/^\d{4}-\d{2}-\d{2}$/.test(s)) return s;
+  const m = s.match(/^(\d{2})\/(\d{2})\/(\d{4})$/);
+  return m ? `${m[3]}-${m[2]}-${m[1]}` : "";
+}
+
+async function fetchRange(table, selectCols, from, to, withCount = false) {
+  const headers = {
+    "apikey": SUPABASE_KEY,
+    "Authorization": `Bearer ${SUPABASE_KEY}`,
+    "Range-Unit": "items",
+    "Range": `${from}-${to}`
+  };
+  if (withCount) headers["Prefer"] = "count=exact";
+  const url = `${SUPABASE_URL}/rest/v1/${table}?select=${selectCols}&order=id.asc`;
+  const res = await fetch(url, { headers });
+  if (!res.ok) {
+    throw new Error(`Error ${res.status} en ${table}: ${await res.text()}`);
+  }
+  const rows = await res.json();
+  let total = null;
+  if (withCount) {
+    const cr = res.headers.get("Content-Range");
+    const m = cr && cr.match(/\/(\d+)$/);
+    if (m) total = Number(m[1]);
+  }
+  return { rows, total };
+}
+
+async function fetchAllTable(table, cols, onProgress) {
+  const PAGE = 1000;
+  const selectCols = cols.join(",");
+  const first = await fetchRange(table, selectCols, 0, PAGE - 1, true);
+  const all = first.rows.slice();
+  const total = first.total ?? all.length;
+  if (onProgress) onProgress(all.length, total);
+
+  if (total > PAGE) {
+    const ranges = [];
+    for (let start = PAGE; start < total; start += PAGE) {
+      ranges.push([start, Math.min(start + PAGE - 1, total - 1)]);
+    }
+    const CONCURRENCY = 6;
+    for (let i = 0; i < ranges.length; i += CONCURRENCY) {
+      const chunk = ranges.slice(i, i + CONCURRENCY);
+      const results = await Promise.all(
+        chunk.map(([s, e]) => fetchRange(table, selectCols, s, e, false))
+      );
+      for (const r of results) {
+        for (const row of r.rows) all.push(row);
+      }
+      if (onProgress) onProgress(all.length, total);
+    }
+  }
+  return all;
+}
+
+const IDX_FACT_TOTAL_USD = F_HEADERS.indexOf("TOTAL FACTURA $");
+const IDX_ANT_TOTAL_USD = A_HEADERS.indexOf("Importe en ML3");
+
+function getFactAbsTotal(dKey) {
+  const rows = dKey ? DATA.factMap[dKey] : null;
+  if (!rows || !rows.length || IDX_FACT_TOTAL_USD < 0) return null;
+  let sum = 0;
+  let hasNum = false;
+  for (const row of rows) {
+    const raw = row[IDX_FACT_TOTAL_USD];
+    const v = Number(raw);
+    if (raw !== "" && raw !== null && raw !== undefined && !Number.isNaN(v)) {
+      sum += v;
+      hasNum = true;
+    }
+  }
+  return hasNum ? Math.abs(sum) : null;
+}
+
+function getAntAbsTotal(cKey) {
+  const rows = cKey ? DATA.anticiposMap[cKey] : null;
+  if (!rows || !rows.length || IDX_ANT_TOTAL_USD < 0) return null;
+  let sum = 0;
+  let hasNum = false;
+  for (const row of rows) {
+    const raw = row[IDX_ANT_TOTAL_USD];
+    const v = Number(raw);
+    if (raw !== "" && raw !== null && raw !== undefined && !Number.isNaN(v)) {
+      sum += v;
+      hasNum = true;
+    }
+  }
+  return hasNum ? Math.abs(sum) : null;
+}
+
+function isNoCot(val) {
+  const s = String(val ?? "").trim().toUpperCase();
+  return !s || s === "0" || s === "#N/A" || s === "N/A" || s === "-";
+}
+
+// Build table header (+ 3 calculated USD columns + Procesado at the end) with sorting
+const extraHeaders = ["Total Factura ($)", "Total Anticipos ($)", "Diferencia ($)", "Procesado"];
+const allHeaders = [...DATA.cHeaders, ...extraHeaders];
+const tableHead = document.getElementById("tableHead");
+let sortCol = -1;
+let sortDir = "asc";
+
+allHeaders.forEach((h, i) => {
+  const th = document.createElement("th");
+  th.dataset.colIdx = i;
+  th.title = "Haz clic para ordenar por esta columna";
+  if (i >= DATA.cHeaders.length) th.style.textAlign = "right";
+  const lbl = document.createElement("span");
+  lbl.textContent = h;
+  const ind = document.createElement("span");
+  ind.className = "sort-ind";
+  th.appendChild(lbl);
+  th.appendChild(ind);
+  th.addEventListener("click", () => {
+    if (sortCol === i) {
+      sortDir = sortDir === "asc" ? "desc" : "asc";
+    } else {
+      sortCol = i;
+      sortDir = "asc";
+    }
+    updateSortIndicators();
+    sortFilteredRows();
+    currentPage = 1;
+    renderTable();
+  });
+  tableHead.appendChild(th);
+});
+
+function updateSortIndicators() {
+  tableHead.querySelectorAll("th").forEach((th, i) => {
+    const ind = th.querySelector(".sort-ind");
+    ind.textContent = i === sortCol ? (sortDir === "asc" ? "▲" : "▼") : "";
+  });
+}
+
+function getSortValue(r, colIdx) {
+  if (colIdx === 16) return getFactAbsTotal(normDoc(r[3]));
+  if (colIdx === 17) return getAntAbsTotal(normName(r[6]));
+  if (colIdx === 18) {
+    const f = getFactAbsTotal(normDoc(r[3]));
+    const a = getAntAbsTotal(normName(r[6]));
+    return (f !== null || a !== null) ? (f || 0) - (a || 0) : null;
+  }
+  if (colIdx === 19) return r._procesado ? 1 : 0;
+  const v = r[colIdx];
+  if (v === null || v === undefined || v === "") return null;
+  if (colIdx === 2) {
+    const iso = toIsoDate(v);
+    return iso || String(v);
+  }
+  if (typeof v === "number") return v;
+  const s = String(v).trim();
+  if (/^-?\d+(\.\d+)?$/.test(s)) return Number(s);
+  return s;
+}
+
+function sortFilteredRows() {
+  if (sortCol < 0) return;
+  const dir = sortDir === "asc" ? 1 : -1;
+  filteredRows.sort((a, b) => {
+    const va = getSortValue(a, sortCol);
+    const vb = getSortValue(b, sortCol);
+    if (va === null && vb === null) return 0;
+    if (va === null) return 1;
+    if (vb === null) return -1;
+    if (typeof va === "number" && typeof vb === "number") {
+      return (va - vb) * dir;
+    }
+    return String(va).localeCompare(String(vb), "es", { numeric: true, sensitivity: "base" }) * dir;
+  });
+}
+
+let filteredRows = [];
+let currentPage = 1;
+let pageSize = 100;
+let selectedRowRef = null;
+
+const searchInput = document.getElementById("searchInput");
+const dateFromInput = document.getElementById("dateFrom");
+const dateToInput = document.getElementById("dateTo");
+const statusFilter = document.getElementById("statusFilter");
+const cotFilter = document.getElementById("cotFilter");
+const cotSearchInput = document.getElementById("cotSearchInput");
+const cotDatalist = document.getElementById("cotDatalist");
+const linkFilter = document.getElementById("linkFilter");
+const pageSizeSelect = document.getElementById("pageSizeSelect");
+const clearFiltersBtn = document.getElementById("clearFiltersBtn");
+const tableBody = document.getElementById("tableBody");
+const statsText = document.getElementById("statsText");
+const filteredBadge = document.getElementById("filteredBadge");
+const pageInfo = document.getElementById("pageInfo");
+const prevBtn = document.getElementById("prevBtn");
+const nextBtn = document.getElementById("nextBtn");
+
+function applyFilters() {
+  const q = searchInput.value.trim().toUpperCase();
+  const dFrom = dateFromInput.value;
+  const dTo = dateToInput.value;
+  const st = statusFilter.value;
+  const cf = cotFilter.value;
+  const cq = cotSearchInput.value.trim().toUpperCase();
+  const lf = linkFilter.value;
+
+  filteredRows = DATA.cRows.filter(r => {
+    if (dFrom || dTo) {
+      const iso = toIsoDate(r[2]);
+      if (!iso) return false;
+      if (dFrom && iso < dFrom) return false;
+      if (dTo && iso > dTo) return false;
+    }
+    if (st && String(r[7] || "").trim() !== st) return false;
+    if (cf === "__NONE__" && !isNoCot(r[5])) return false;
+    if (cf === "__HAS__" && isNoCot(r[5])) return false;
+    if (cq && !String(r[5] || "").trim().toUpperCase().includes(cq)) return false;
+    const dKey = normDoc(r[3]);
+    const cKey = normName(r[6]);
+    const hasFact = Boolean(dKey && DATA.factMap[dKey]);
+    const hasAnt = Boolean(cKey && DATA.anticiposMap[cKey]);
+    if (lf === "fact" && !hasFact) return false;
+    if (lf === "ant" && !hasAnt) return false;
+    if (lf === "both" && !(hasFact && hasAnt)) return false;
+    if (q) {
+      const hay = r.join(" ").toUpperCase();
+      if (!hay.includes(q)) return false;
+    }
+    return true;
+  });
+  sortFilteredRows();
+  currentPage = 1;
+  renderTable();
+}
+
+function renderStatusBadge(val) {
+  const s = String(val || "").trim();
+  if (!s) return "";
+  let cls = "badge-amber";
+  if (s === "COMPENSADO") cls = "badge-green";
+  else if (s.includes("ANULAD")) cls = "badge-red";
+  return `<span class="badge ${cls}">${esc(s)}</span>`;
+}
+
+function renderTable() {
+  const total = filteredRows.length;
+  const totalPages = Math.max(1, Math.ceil(total / pageSize));
+  if (currentPage > totalPages) currentPage = totalPages;
+
+  const start = (currentPage - 1) * pageSize;
+  const slice = filteredRows.slice(start, start + pageSize);
+
+  const html = slice.map((r, sIdx) => {
+    const absIdx = start + sIdx;
+    const isSel = selectedRowRef === r ? ' class="selected-row"' : '';
+    const dKey = normDoc(r[3]);
+    const cKey = normName(r[6]);
+    const cells = r.map((val, idx) => {
+      if (idx === 3) {
+        const matches = dKey ? DATA.factMap[dKey] : null;
+        if (matches && matches.length) {
+          return `<td><button class="link-btn" data-type="fact" data-key="${esc(dKey)}">${esc(val)} (${matches.length})</button></td>`;
+        }
+      }
+      if (idx === 6) {
+        const antMatches = cKey ? DATA.anticiposMap[cKey] : null;
+        const cotMatches = cKey ? DATA.cotizacionesMap[cKey] : null;
+        const totalCnt = (antMatches ? antMatches.length : 0) + (cotMatches ? cotMatches.length : 0);
+        if (totalCnt > 0) {
+          return `<td><button class="link-btn client-btn" data-type="ant" data-key="${esc(cKey)}">${esc(val)} (${antMatches ? antMatches.length : 0} / ${cotMatches ? cotMatches.length : 0})</button></td>`;
+        }
+      }
+      if (idx === 7) return `<td>${renderStatusBadge(val)}</td>`;
+      if (typeof val === "string" && (val.trim().startsWith("http://") || val.trim().startsWith("https://"))) {
+        const url = val.trim();
+        return `<td><a class="ext-link" href="${esc(url)}" target="_blank" rel="noopener">Abrir Odoo ↗</a></td>`;
+      }
+      return `<td>${esc(val)}</td>`;
+    }).join("");
+
+    const factAbs = getFactAbsTotal(dKey);
+    const antAbs = getAntAbsTotal(cKey);
+    const hasAny = factAbs !== null || antAbs !== null;
+    const diff = hasAny ? (factAbs || 0) - (antAbs || 0) : null;
+    const diffCls = diff === null ? "" : (diff > 0.01 ? "diff-pos" : (diff < -0.01 ? "diff-neg" : ""));
+
+    const extraCells = `
+      <td class="num-cell">${factAbs !== null ? fmtNum(factAbs) : ""}</td>
+      <td class="num-cell">${antAbs !== null ? fmtNum(antAbs) : ""}</td>
+      <td class="num-cell ${diffCls}">${diff !== null ? fmtNum(diff) : ""}</td>
+      <td class="proc-cell">
+        <label class="proc-label ${r._procesado ? "is-checked" : ""}">
+          <input type="checkbox" class="proc-toggle" data-table="consulta1" data-id="${r._id}" ${r._procesado ? "checked" : ""} />
+          <span>${r._procesado ? "Sí" : "No"}</span>
+        </label>
+      </td>
+    `;
+    return `<tr data-idx="${absIdx}"${isSel}>${cells}${extraCells}</tr>`;
+  }).join("");
+
+  tableBody.innerHTML = html || `<tr><td colspan="${allHeaders.length}" style="text-align:center;padding:24px;color:#64748b;">No se encontraron registros con los filtros actuales.</td></tr>`;
+  const isFiltered = total !== DATA.cRows.length;
+  filteredBadge.textContent = isFiltered
+    ? `${total.toLocaleString("es-VE")} de ${DATA.cRows.length.toLocaleString("es-VE")} registros`
+    : `${total.toLocaleString("es-VE")} registros`;
+  statsText.textContent = `Mostrando ${total ? start + 1 : 0}–${Math.min(start + pageSize, total)} de ${total.toLocaleString("es-VE")} registros (Total: ${DATA.cRows.length.toLocaleString("es-VE")})`;
+  pageInfo.textContent = `Página ${currentPage} de ${totalPages}`;
+  prevBtn.disabled = currentPage <= 1;
+  nextBtn.disabled = currentPage >= totalPages;
+}
+
+// Modal logic
+const modalBackdrop = document.getElementById("modalBackdrop");
+const modalTitle = document.getElementById("modalTitle");
+const modalSubtitle = document.getElementById("modalSubtitle");
+const modalBody = document.getElementById("modalBody");
+const closeModalBtn = document.getElementById("closeModalBtn");
+
+function openFactModal(dKey) {
+  const rows = DATA.factMap[dKey] || [];
+  const modalEl = document.getElementById("Consulta_Pagos");
+  if (modalEl) modalEl.classList.remove("modal-wide");
+  modalTitle.textContent = `Facturación — Documento ${dKey}`;
+  modalSubtitle.textContent = `${rows.length} registro(s) encontrado(s) en REPORTE FACT UNIFICADO 2025`;
+
+  modalBody.innerHTML = rows.map((row, idx) => {
+    const items = DATA.fHeaders.map((h, i) => {
+      const v = row[i];
+      if (v === "" || v === null || v === undefined) return "";
+      return `<div class="kv-item"><div class="k">${esc(h)}</div><div class="v">${esc(v)}</div></div>`;
+    }).join("");
+    return `<div class="kv-card"><h3>Registro #${idx + 1}</h3><div class="kv-grid">${items}</div></div>`;
+  }).join("");
+  modalBackdrop.classList.add("open");
+}
+
+const MATCH_PALETTE = [
+  { bg: "#dcfce7", border: "#16a34a", text: "#166534" },
+  { bg: "#dbeafe", border: "#2563eb", text: "#1e40af" },
+  { bg: "#fef3c7", border: "#d97706", text: "#92400e" },
+  { bg: "#f3e8ff", border: "#9333ea", text: "#6b21a8" },
+  { bg: "#fce7f3", border: "#db2777", text: "#9d174d" },
+  { bg: "#ccfbf1", border: "#0d9488", text: "#115e59" },
+  { bg: "#ffedd5", border: "#ea580c", text: "#9a3412" },
+  { bg: "#e0e7ff", border: "#4f46e5", text: "#3730a3" },
+  { bg: "#ecfccb", border: "#65a30d", text: "#3f6212" },
+  { bg: "#fae8ff", border: "#c026d3", text: "#86198f" }
+];
+
+function normRef(v) {
+  if (v === null || v === undefined) return "";
+  const s = String(v).toUpperCase().replace(/[^A-Z0-9]/g, "").replace(/^0+/, "");
+  if (!s || s === "NA" || s === "NONE") return "";
+  return s;
+}
+
+function levenshtein(a, b) {
+  const m = a.length, n = b.length;
+  if (!m) return n;
+  if (!n) return m;
+  const dp = Array.from({ length: n + 1 }, (_, j) => j);
+  for (let i = 1; i <= m; i++) {
+    let prev = dp[0];
+    dp[0] = i;
+    for (let j = 1; j <= n; j++) {
+      const tmp = dp[j];
+      dp[j] = a[i - 1] === b[j - 1] ? prev : 1 + Math.min(prev, dp[j], dp[j - 1]);
+      prev = tmp;
+    }
+  }
+  return dp[n];
+}
+
+function simPair(a, b) {
+  if (!a || !b) return 0;
+  if (a === b) return 1.0;
+  if (a.length >= 4 && b.length >= 4 && (a.includes(b) || b.includes(a))) return 0.9;
+  const maxLen = Math.max(a.length, b.length);
+  if (maxLen < 4) return 0;
+  const sim = 1 - levenshtein(a, b) / maxLen;
+  return sim >= 0.72 ? sim : 0;
+}
+
+function fuzzyRefScore(rawA, rawB) {
+  const a = normRef(rawA);
+  const b = normRef(rawB);
+  const s1 = simPair(a, b);
+  const da = a.replace(/\D/g, "").replace(/^0+/, "");
+  const db = b.replace(/\D/g, "").replace(/^0+/, "");
+  const s2 = (da.length >= 4 && db.length >= 4) ? simPair(da, db) : 0;
+  return Math.max(s1, s2);
+}
+
+function dateDiffDays(dStrA, dStrB) {
+  const isoA = toIsoDate(dStrA);
+  const isoB = toIsoDate(dStrB);
+  if (!isoA || !isoB) return null;
+  const tA = Date.parse(isoA);
+  const tB = Date.parse(isoB);
+  if (Number.isNaN(tA) || Number.isNaN(tB)) return null;
+  return Math.round(Math.abs(tA - tB) / 86400000);
+}
+
+function amountMatchScore(sapUsdRaw, odooUsdRaw) {
+  if (sapUsdRaw === "" || sapUsdRaw === null || sapUsdRaw === undefined) return 0;
+  if (odooUsdRaw === "" || odooUsdRaw === null || odooUsdRaw === undefined) return 0;
+  const sap = Math.abs(Number(sapUsdRaw));
+  const od = Math.abs(Number(odooUsdRaw));
+  if (Number.isNaN(sap) || Number.isNaN(od) || sap === 0 || od === 0) return 0;
+  const diff = Math.abs(sap - od);
+  if (diff <= 0.05) return 1.0;
+  if (diff <= 1.0 || diff / Math.max(sap, od) <= 0.005) return 0.8;
+  return 0;
+}
+
+function crossMatchPagos(sapRows, odooRows, criteria = { useRef: true, useDate: true, useAmount: true }) {
+  const { useRef, useDate, useAmount } = criteria;
+  if (!useRef && !useDate && !useAmount) {
+    return { sapMatch: new Map(), odooMatch: new Map(), totalMatches: 0 };
+  }
+  const candidates = [];
+  for (let si = 0; si < sapRows.length; si++) {
+    const sr = sapRows[si];
+    for (let oi = 0; oi < odooRows.length; oi++) {
+      const or = odooRows[oi];
+      const rScore = useRef ? fuzzyRefScore(sr[4], or[31]) : 0;
+      let dScore = 0, minDays = null;
+      if (useDate) {
+        const d1 = dateDiffDays(sr[9], or[25]);
+        const d2 = dateDiffDays(sr[10], or[25]);
+        minDays = d1 === null ? d2 : (d2 === null ? d1 : Math.min(d1, d2));
+        dScore = minDays === null ? 0 : (minDays === 0 ? 1.0 : (minDays <= 3 ? 0.7 : 0));
+      }
+      const aScore = useAmount ? amountMatchScore(sr[15], or[30]) : 0;
+
+      if (useRef && rScore < 0.72) continue;
+      if (useDate && dScore <= 0) continue;
+      if (useAmount && aScore < 0.8) continue;
+
+      const totalScore = rScore * 3 + aScore * 2 + dScore * 1.5;
+      const reasons = [];
+      if (useRef) reasons.push(`Ref ${Math.round(rScore * 100)}%`);
+      if (useDate) reasons.push(minDays === 0 ? "Fecha exacta" : `Fecha ±${minDays}d`);
+      if (useAmount) reasons.push(aScore === 1.0 ? "Monto exacto" : "Monto ~");
+      candidates.push({ si, oi, totalScore, reason: reasons.join(" + ") });
+    }
+  }
+
+  candidates.sort((a, b) => b.totalScore - a.totalScore);
+  const usedSap = new Set();
+  const usedOdoo = new Set();
+  const sapMatch = new Map();
+  const odooMatch = new Map();
+  let groupNum = 0;
+
+  for (const c of candidates) {
+    if (usedSap.has(c.si) || usedOdoo.has(c.oi)) continue;
+    usedSap.add(c.si);
+    usedOdoo.add(c.oi);
+    const palette = MATCH_PALETTE[groupNum % MATCH_PALETTE.length];
+    groupNum++;
+    const info = { group: groupNum, palette, reason: c.reason };
+    sapMatch.set(c.si, info);
+    odooMatch.set(c.oi, info);
+  }
+  return { sapMatch, odooMatch, totalMatches: groupNum };
+}
+
+const SAP_NUM_IDXS = new Set([13, 15, 21, 22]);
+const SAP_DATE_IDXS = new Set([9, 10]);
+const SAP_CMP_ORDER = [4, 9, 10, 15];
+const SAP_DISPLAY_ORDER = [...SAP_CMP_ORDER, ...A_HEADERS.map((_, i) => i).filter(i => !SAP_CMP_ORDER.includes(i))];
+const ODOO_CMP_ORDER = [31, 25, 30];
+const ODOO_DISPLAY_ORDER = [...ODOO_CMP_ORDER, ...COT_HEADERS.map((_, i) => i).filter(i => !ODOO_CMP_ORDER.includes(i))];
+
+let modalState = null;
+
+function isActiveCmpCol(idx, isSap) {
+  if (!modalState || !modalState.criteria) return false;
+  const { useRef, useDate, useAmount } = modalState.criteria;
+  if (isSap) {
+    if (useRef && idx === 4) return true;
+    if (useDate && (idx === 9 || idx === 10)) return true;
+    if (useAmount && idx === 15) return true;
+    return false;
+  }
+  if (useRef && idx === 31) return true;
+  if (useDate && idx === 25) return true;
+  if (useAmount && idx === 30) return true;
+  return false;
+}
+
+function getModalCellSortVal(row, colKey, isSap, matchInfo) {
+  if (colKey === "cruce") return matchInfo ? matchInfo.group : null;
+  if (colKey === "procesado") return row._procesado ? 1 : 0;
+  const v = row[colKey];
+  if (v === null || v === undefined || v === "") return null;
+  const dateSet = isSap ? SAP_DATE_IDXS : COT_DATE_IDXS;
+  if (dateSet.has(colKey)) return toIsoDate(v) || String(v);
+  if (typeof v === "number") return v;
+  const s = String(v).trim();
+  if (/^-?\d+(\.\d+)?$/.test(s)) return Number(s);
+  return s;
+}
+
+function sortModalItems(items, sortCol, sortDir, isSap, matchMap) {
+  if (sortCol === null || sortCol === undefined) return items;
+  const dir = sortDir === "asc" ? 1 : -1;
+  return items.slice().sort((a, b) => {
+    const va = getModalCellSortVal(a.row, sortCol, isSap, matchMap.get(a.origIdx));
+    const vb = getModalCellSortVal(b.row, sortCol, isSap, matchMap.get(b.origIdx));
+    if (va === null && vb === null) return 0;
+    if (va === null) return 1;
+    if (vb === null) return -1;
+    if (typeof va === "number" && typeof vb === "number") return (va - vb) * dir;
+    return String(va).localeCompare(String(vb), "es", { numeric: true, sensitivity: "base" }) * dir;
+  });
+}
+
+function renderSapModalTable() {
+  if (!modalState) return;
+  const { sapRows, sapMatch } = modalState;
+  const q = document.getElementById("sapSearchInput").value.trim().toUpperCase();
+  const f = document.getElementById("sapQuickFilter").value;
+
+  let items = sapRows.map((row, origIdx) => ({ row, origIdx })).filter(({ row, origIdx }) => {
+    const m = sapMatch.get(origIdx);
+    if (f === "matched" && !m) return false;
+    if (f === "unmatched" && m) return false;
+    if (f === "proc" && !row._procesado) return false;
+    if (f === "unproc" && row._procesado) return false;
+    if (q) {
+      const hay = (row.join(" ") + " " + (m ? `#${m.group} ${m.reason}` : "")).toUpperCase();
+      if (!hay.includes(q)) return false;
+    }
+    return true;
+  });
+
+  items = sortModalItems(items, modalState.sapSortCol, modalState.sapSortDir, true, sapMatch);
+
+  const tbody = document.getElementById("sapModalTbody");
+  const countEl = document.getElementById("sapPanelCount");
+  countEl.textContent = items.length === sapRows.length
+    ? `${sapRows.length} registro(s)`
+    : `${items.length} de ${sapRows.length} registro(s)`;
+
+  tbody.innerHTML = items.map(({ row, origIdx }) => {
+    const m = sapMatch.get(origIdx);
+    const isSel = modalState.selectedSapIdx === origIdx;
+    const clsAttr = isSel ? ' class="modal-selected-row"' : "";
+    const rowStyle = m ? ` style="background:${m.palette.bg};box-shadow:inset 4px 0 0 ${m.palette.border};"` : "";
+    const rowTitle = m ? ` title="${esc(m.reason)}"` : "";
+    const badgeCell = m
+      ? `<td><span class="match-badge" style="background:${m.palette.bg};color:${m.palette.text};border-color:${m.palette.border};" title="${esc(m.reason)}">#${m.group} (${esc(m.reason)})</span></td>`
+      : `<td style="color:#94a3b8;">—</td>`;
+    const renderSapCell = i => {
+      const v = row[i];
+      const cls = isActiveCmpCol(i, true) ? ' class="cmp-col-td"' : '';
+      return `<td${cls}>${(i === 13 || i === 15) && v !== "" && v !== null ? fmtNum(v) : esc(v)}</td>`;
+    };
+    const cmpCells = SAP_CMP_ORDER.map(renderSapCell).join("");
+    const restSapCells = SAP_DISPLAY_ORDER.slice(SAP_CMP_ORDER.length).map(renderSapCell).join("");
+    const procCell = `<td class="proc-cell"><label class="proc-label ${row._procesado ? "is-checked" : ""}"><input type="checkbox" class="proc-toggle" data-table="anticipos_unificado" data-id="${row._id}" ${row._procesado ? "checked" : ""} /><span>${row._procesado ? "Sí" : "No"}</span></label></td>`;
+    return `<tr data-orig-idx="${origIdx}"${clsAttr}${rowStyle}${rowTitle}>${procCell}${cmpCells}${badgeCell}${restSapCells}</tr>`;
+  }).join("") || `<tr><td colspan="${DATA.aHeaders.length + 2}" style="text-align:center;padding:20px;color:#64748b;">Sin registros que coincidan con el filtro</td></tr>`;
+
+  document.querySelectorAll("#sapModalThead th").forEach(th => {
+    const key = th.dataset.sortKey;
+    const numKey = Number(key);
+    if (!Number.isNaN(numKey)) {
+      const isCmp = isActiveCmpCol(numKey, true);
+      th.classList.toggle("cmp-col-th", isCmp);
+      const lbl = th.querySelector(".th-lbl");
+      if (lbl) lbl.textContent = (isCmp ? "⇄ " : "") + DATA.aHeaders[numKey];
+    }
+    const ind = th.querySelector(".sort-ind");
+    if (ind) ind.textContent = String(modalState.sapSortCol) === key ? (modalState.sapSortDir === "asc" ? "▲" : "▼") : "";
+  });
+}
+
+function renderOdooModalTable() {
+  if (!modalState) return;
+  const { odooRows, odooMatch } = modalState;
+  const q = document.getElementById("odooSearchInput").value.trim().toUpperCase();
+  const f = document.getElementById("odooQuickFilter").value;
+
+  let items = odooRows.map((row, origIdx) => ({ row, origIdx })).filter(({ row, origIdx }) => {
+    const m = odooMatch.get(origIdx);
+    if (f === "matched" && !m) return false;
+    if (f === "unmatched" && m) return false;
+    if (q) {
+      const hay = (row.join(" ") + " " + (m ? `#${m.group} ${m.reason}` : "")).toUpperCase();
+      if (!hay.includes(q)) return false;
+    }
+    return true;
+  });
+
+  items = sortModalItems(items, modalState.odooSortCol, modalState.odooSortDir, false, odooMatch);
+
+  const tbody = document.getElementById("odooModalTbody");
+  const countEl = document.getElementById("odooPanelCount");
+  countEl.textContent = items.length === odooRows.length
+    ? `${odooRows.length} registro(s)`
+    : `${items.length} de ${odooRows.length} registro(s)`;
+
+  tbody.innerHTML = items.map(({ row, origIdx }) => {
+    const m = odooMatch.get(origIdx);
+    const isSel = modalState.selectedOdooIdx === origIdx;
+    const clsAttr = isSel ? ' class="modal-selected-row"' : "";
+    const rowStyle = m ? ` style="background:${m.palette.bg};box-shadow:inset 4px 0 0 ${m.palette.border};"` : "";
+    const rowTitle = m ? ` title="${esc(m.reason)}"` : "";
+    const badgeCell = m
+      ? `<td><span class="match-badge" style="background:${m.palette.bg};color:${m.palette.text};border-color:${m.palette.border};" title="${esc(m.reason)}">#${m.group} (${esc(m.reason)})</span></td>`
+      : `<td style="color:#94a3b8;">—</td>`;
+    const cmpCells = ODOO_CMP_ORDER.map(i => {
+      const v = row[i];
+      const cls = isActiveCmpCol(i, false) ? ' class="cmp-col-td"' : '';
+      return `<td${cls}>${COT_NUM_IDXS.has(i) && v !== "" && v !== null ? fmtNum(v) : esc(v)}</td>`;
+    }).join("");
+    const restOdooCells = ODOO_DISPLAY_ORDER.slice(ODOO_CMP_ORDER.length).map(i => {
+      const v = row[i];
+      const cls = isActiveCmpCol(i, false) ? ' class="cmp-col-td"' : '';
+      return `<td${cls}>${COT_NUM_IDXS.has(i) && v !== "" && v !== null ? fmtNum(v) : esc(v)}</td>`;
+    }).join("");
+    return `<tr data-orig-idx="${origIdx}"${clsAttr}${rowStyle}${rowTitle}>${cmpCells}${badgeCell}${restOdooCells}</tr>`;
+  }).join("") || `<tr><td colspan="${DATA.cotHeaders.length + 1}" style="text-align:center;padding:20px;color:#64748b;">Sin registros que coincidan con el filtro</td></tr>`;
+
+  document.querySelectorAll("#odooModalThead th").forEach(th => {
+    const key = th.dataset.sortKey;
+    const numKey = Number(key);
+    if (!Number.isNaN(numKey)) {
+      const isCmp = isActiveCmpCol(numKey, false);
+      th.classList.toggle("cmp-col-th", isCmp);
+      const lbl = th.querySelector(".th-lbl");
+      if (lbl) lbl.textContent = (isCmp ? "⇄ " : "") + DATA.cotHeaders[numKey];
+    }
+    const ind = th.querySelector(".sort-ind");
+    if (ind) ind.textContent = String(modalState.odooSortCol) === key ? (modalState.odooSortDir === "asc" ? "▲" : "▼") : "";
+  });
+}
+
+function openConsultaPagosModal(cKey) {
+  const sapRows = DATA.anticiposMap[cKey] || [];
+  const odooRows = DATA.cotizacionesMap[cKey] || [];
+  const sampleSap = sapRows[0] || [];
+  const sampleOdoo = odooRows[0] || [];
+  const cod = sampleSap[0] || "";
+  const nom = sampleSap[1] || sampleOdoo[4] || cKey;
+  const rif = sampleSap[2] || sampleOdoo[5] || "";
+
+  let sumML = 0, sumML3 = 0, procCount = 0;
+  sapRows.forEach(r => {
+    const vML = Number(r[13]); if (!Number.isNaN(vML)) sumML += vML;
+    const vML3 = Number(r[15]); if (!Number.isNaN(vML3)) sumML3 += vML3;
+    if (r._procesado) procCount++;
+  });
+
+  let sumOdooUsd = 0;
+  odooRows.forEach(r => {
+    const vUsd = Number(r[30]); if (!Number.isNaN(vUsd)) sumOdooUsd += vUsd;
+  });
+
+  const criteria = { useRef: true, useDate: true, useAmount: true };
+  const { sapMatch, odooMatch, totalMatches } = crossMatchPagos(sapRows, odooRows, criteria);
+  const refOnlyCount = crossMatchPagos(sapRows, odooRows, { useRef: true, useDate: false, useAmount: false }).totalMatches;
+  const dateOnlyCount = crossMatchPagos(sapRows, odooRows, { useRef: false, useDate: true, useAmount: false }).totalMatches;
+  const amtOnlyCount = crossMatchPagos(sapRows, odooRows, { useRef: false, useDate: false, useAmount: true }).totalMatches;
+
+  modalState = {
+    sapRows,
+    odooRows,
+    criteria,
+    sapMatch,
+    odooMatch,
+    sapSortCol: null,
+    sapSortDir: "asc",
+    odooSortCol: null,
+    odooSortDir: "asc",
+    selectedSapIdx: null,
+    selectedOdooIdx: null,
+    subtitleBase: `Código SAP: ${cod || "N/D"} | RIF: ${rif || "N/D"} | PAGOS SAP: ${sapRows.length} | PAGOS ODOO: ${odooRows.length}`
+  };
+
+  const modalEl = document.getElementById("Consulta_Pagos");
+  if (modalEl) modalEl.classList.add("modal-wide");
+
+  modalTitle.textContent = `Consulta_Pagos — ${nom}`;
+  modalSubtitle.textContent = `${modalState.subtitleBase} | Cruces: ${totalMatches}`;
+
+  const sapThs = [
+    `<th data-sort-key="procesado">Procesado<span class="sort-ind"></span></th>`,
+    ...SAP_CMP_ORDER.map(i => `<th data-sort-key="${i}"><span class="th-lbl">${esc(DATA.aHeaders[i])}</span><span class="sort-ind"></span></th>`),
+    `<th data-sort-key="cruce">Cruce<span class="sort-ind"></span></th>`,
+    ...SAP_DISPLAY_ORDER.slice(SAP_CMP_ORDER.length).map(i => `<th data-sort-key="${i}"><span class="th-lbl">${esc(DATA.aHeaders[i])}</span><span class="sort-ind"></span></th>`)
+  ].join("");
+
+  const odooThs = [
+    ...ODOO_CMP_ORDER.map(i => `<th data-sort-key="${i}"><span class="th-lbl">${esc(DATA.cotHeaders[i])}</span><span class="sort-ind"></span></th>`),
+    `<th data-sort-key="cruce">Cruce<span class="sort-ind"></span></th>`,
+    ...ODOO_DISPLAY_ORDER.slice(ODOO_CMP_ORDER.length).map(i => `<th data-sort-key="${i}"><span class="th-lbl">${esc(DATA.cotHeaders[i])}</span><span class="sort-ind"></span></th>`)
+  ].join("");
+
+  modalBody.innerHTML = `
+    <div class="summary-grid">
+      <div class="summary-card"><div class="lbl">PAGOS SAP (Registros)</div><div class="val">${sapRows.length}</div></div>
+      <div class="summary-card"><div class="lbl">Suma Importe ML (VES)</div><div class="val">${fmtNum(sumML)}</div></div>
+      <div class="summary-card"><div class="lbl">Suma Importe ML3 (USD)</div><div class="val">${fmtNum(sumML3)}</div></div>
+      <div class="summary-card"><div class="lbl">Procesados SAP</div><div class="val" id="modalProcCount">${procCount} / ${sapRows.length}</div></div>
+      <div class="summary-card"><div class="lbl">PAGOS ODOO (Registros)</div><div class="val">${odooRows.length}</div></div>
+      <div class="summary-card"><div class="lbl">Suma Monto Total Odoo ($)</div><div class="val">${fmtNum(sumOdooUsd)}</div></div>
+      <div class="summary-card"><div class="lbl">Cruces Detectados</div><div class="val" id="modalMatchCount">${totalMatches}</div></div>
+    </div>
+    <div class="legend-bar">
+      <div class="cmp-controls">
+        <span><strong>Campos a comparar:</strong></span>
+        <label class="cmp-check" title="Asignación (SAP) vs Referencia (Odoo) con lógica difusa">
+          <input type="checkbox" id="cmpRefCheck" checked />
+          <span>Referencia (Asignación / Referencia)</span>
+          <span class="cmp-count" title="Cruces encontrados comparando solo por Referencia">${refOnlyCount}</span>
+        </label>
+        <label class="cmp-check" title="Fecha doc. / Fe.contab. (SAP) vs Fecha del pago (Odoo)">
+          <input type="checkbox" id="cmpDateCheck" checked />
+          <span>Fecha</span>
+          <span class="cmp-count" title="Cruces encontrados comparando solo por Fecha">${dateOnlyCount}</span>
+        </label>
+        <label class="cmp-check" title="Valor absoluto de Importe en ML3 (SAP) vs Monto total ($) (Odoo)">
+          <input type="checkbox" id="cmpAmountCheck" checked />
+          <span>Monto ($)</span>
+          <span class="cmp-count" title="Cruces encontrados comparando solo por Monto">${amtOnlyCount}</span>
+        </label>
+      </div>
+      <span>Haz clic en una fila para sombrearla y en los encabezados para ordenar.</span>
+    </div>
+    <div class="dual-tables-grid">
+      <div class="panel-box">
+        <div class="panel-title">
+          <span>PAGOS SAP</span>
+          <span class="panel-count" id="sapPanelCount">${sapRows.length} registro(s)</span>
+        </div>
+        <div class="panel-toolbar">
+          <input type="search" id="sapSearchInput" placeholder="Filtrar PAGOS SAP (asignación, fecha, monto, texto...)" />
+          <select id="sapQuickFilter">
+            <option value="">Todos</option>
+            <option value="matched">Con cruce</option>
+            <option value="unmatched">Sin cruce</option>
+            <option value="proc">Procesados</option>
+            <option value="unproc">No procesados</option>
+          </select>
+        </div>
+        <div class="modal-table-wrap">
+          <table>
+            <thead id="sapModalThead"><tr>${sapThs}</tr></thead>
+            <tbody id="sapModalTbody"></tbody>
+          </table>
+        </div>
+      </div>
+      <div class="panel-box">
+        <div class="panel-title">
+          <span>PAGOS ODOO</span>
+          <span class="panel-count" id="odooPanelCount">${odooRows.length} registro(s)</span>
+        </div>
+        <div class="panel-toolbar">
+          <input type="search" id="odooSearchInput" placeholder="Filtrar PAGOS ODOO (cotización, referencia, fecha, monto...)" />
+          <select id="odooQuickFilter">
+            <option value="">Todos</option>
+            <option value="matched">Con cruce</option>
+            <option value="unmatched">Sin cruce</option>
+          </select>
+        </div>
+        <div class="modal-table-wrap">
+          <table>
+            <thead id="odooModalThead"><tr>${odooThs}</tr></thead>
+            <tbody id="odooModalTbody"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  `;
+
+  const recalcCrossMatch = () => {
+    if (!modalState) return;
+    modalState.criteria = {
+      useRef: document.getElementById("cmpRefCheck").checked,
+      useDate: document.getElementById("cmpDateCheck").checked,
+      useAmount: document.getElementById("cmpAmountCheck").checked
+    };
+    const res = crossMatchPagos(modalState.sapRows, modalState.odooRows, modalState.criteria);
+    modalState.sapMatch = res.sapMatch;
+    modalState.odooMatch = res.odooMatch;
+    const cntEl = document.getElementById("modalMatchCount");
+    if (cntEl) cntEl.textContent = res.totalMatches;
+    modalSubtitle.textContent = `${modalState.subtitleBase} | Cruces: ${res.totalMatches}`;
+    renderSapModalTable();
+    renderOdooModalTable();
+  };
+  document.getElementById("cmpRefCheck").addEventListener("change", recalcCrossMatch);
+  document.getElementById("cmpDateCheck").addEventListener("change", recalcCrossMatch);
+  document.getElementById("cmpAmountCheck").addEventListener("change", recalcCrossMatch);
+
+  document.getElementById("sapSearchInput").addEventListener("input", renderSapModalTable);
+  document.getElementById("sapQuickFilter").addEventListener("change", renderSapModalTable);
+  document.getElementById("odooSearchInput").addEventListener("input", renderOdooModalTable);
+  document.getElementById("odooQuickFilter").addEventListener("change", renderOdooModalTable);
+
+  document.getElementById("sapModalThead").addEventListener("click", e => {
+    const th = e.target.closest("th[data-sort-key]");
+    if (!th || !modalState) return;
+    const rawKey = th.dataset.sortKey;
+    const key = (rawKey === "cruce" || rawKey === "procesado") ? rawKey : Number(rawKey);
+    if (modalState.sapSortCol === key) modalState.sapSortDir = modalState.sapSortDir === "asc" ? "desc" : "asc";
+    else { modalState.sapSortCol = key; modalState.sapSortDir = "asc"; }
+    renderSapModalTable();
+  });
+
+  document.getElementById("odooModalThead").addEventListener("click", e => {
+    const th = e.target.closest("th[data-sort-key]");
+    if (!th || !modalState) return;
+    const rawKey = th.dataset.sortKey;
+    const key = rawKey === "cruce" ? rawKey : Number(rawKey);
+    if (modalState.odooSortCol === key) modalState.odooSortDir = modalState.odooSortDir === "asc" ? "desc" : "asc";
+    else { modalState.odooSortCol = key; modalState.odooSortDir = "asc"; }
+    renderOdooModalTable();
+  });
+
+  document.getElementById("sapModalTbody").addEventListener("click", e => {
+    const tr = e.target.closest("tr[data-orig-idx]");
+    if (!tr || !modalState) return;
+    modalState.selectedSapIdx = Number(tr.dataset.origIdx);
+    document.querySelectorAll("#sapModalTbody tr.modal-selected-row").forEach(el => el.classList.remove("modal-selected-row"));
+    tr.classList.add("modal-selected-row");
+  });
+
+  document.getElementById("odooModalTbody").addEventListener("click", e => {
+    const tr = e.target.closest("tr[data-orig-idx]");
+    if (!tr || !modalState) return;
+    modalState.selectedOdooIdx = Number(tr.dataset.origIdx);
+    document.querySelectorAll("#odooModalTbody tr.modal-selected-row").forEach(el => el.classList.remove("modal-selected-row"));
+    tr.classList.add("modal-selected-row");
+  });
+
+  renderSapModalTable();
+  renderOdooModalTable();
+
+  modalBackdrop.dataset.antKey = cKey;
+  modalBackdrop.classList.add("open");
+}
+
+tableBody.addEventListener("click", e => {
+  const tr = e.target.closest("tr[data-idx]");
+  if (tr) {
+    const prev = tableBody.querySelector("tr.selected-row");
+    if (prev) prev.classList.remove("selected-row");
+    tr.classList.add("selected-row");
+    const idx = Number(tr.dataset.idx);
+    if (!Number.isNaN(idx)) selectedRowRef = filteredRows[idx] || null;
+  }
+
+  const btn = e.target.closest("button.link-btn");
+  if (!btn) return;
+  const type = btn.dataset.type;
+  const key = btn.dataset.key;
+  if (type === "fact") openFactModal(key);
+  else if (type === "ant") openConsultaPagosModal(key);
+});
+
+function closeModal() { modalBackdrop.classList.remove("open"); }
+closeModalBtn.addEventListener("click", closeModal);
+modalBackdrop.addEventListener("click", e => { if (e.target === modalBackdrop) closeModal(); });
+document.addEventListener("keydown", e => { if (e.key === "Escape") closeModal(); });
+
+let searchTimer;
+searchInput.addEventListener("input", () => {
+  clearTimeout(searchTimer);
+  searchTimer = setTimeout(applyFilters, 180);
+});
+dateFromInput.addEventListener("change", applyFilters);
+dateToInput.addEventListener("change", applyFilters);
+statusFilter.addEventListener("change", applyFilters);
+cotFilter.addEventListener("change", applyFilters);
+cotSearchInput.addEventListener("input", () => {
+  clearTimeout(searchTimer);
+  searchTimer = setTimeout(applyFilters, 180);
+});
+linkFilter.addEventListener("change", applyFilters);
+clearFiltersBtn.addEventListener("click", () => {
+  searchInput.value = "";
+  dateFromInput.value = "";
+  dateToInput.value = "";
+  statusFilter.value = "";
+  cotFilter.value = "";
+  cotSearchInput.value = "";
+  linkFilter.value = "";
+  applyFilters();
+});
+pageSizeSelect.addEventListener("change", () => {
+  pageSize = Number(pageSizeSelect.value);
+  currentPage = 1;
+  renderTable();
+});
+prevBtn.addEventListener("click", () => { if (currentPage > 1) { currentPage--; renderTable(); } });
+nextBtn.addEventListener("click", () => { currentPage++; renderTable(); });
+
+async function updateProcesado(table, id, checked) {
+  const res = await fetch(`${SUPABASE_URL}/rest/v1/${table}?id=eq.${id}`, {
+    method: "PATCH",
+    headers: {
+      "apikey": SUPABASE_KEY,
+      "Authorization": `Bearer ${SUPABASE_KEY}`,
+      "Content-Type": "application/json",
+      "Prefer": "return=minimal"
+    },
+    body: JSON.stringify({ procesado: checked })
+  });
+  if (!res.ok) {
+    throw new Error(`Error ${res.status}: ${await res.text()}`);
+  }
+}
+
+document.addEventListener("change", async e => {
+  const cb = e.target.closest("input.proc-toggle");
+  if (!cb) return;
+  const table = cb.dataset.table;
+  const id = Number(cb.dataset.id);
+  const checked = cb.checked;
+  const label = cb.closest(".proc-label");
+  const span = label ? label.querySelector("span") : null;
+
+  cb.disabled = true;
+  try {
+    await updateProcesado(table, id, checked);
+    const map = table === "consulta1" ? DATA.cById : DATA.aById;
+    const row = map.get(id);
+    if (row) row._procesado = checked;
+    if (label) label.classList.toggle("is-checked", checked);
+    if (span) span.textContent = checked ? "Sí" : "No";
+    if (table === "anticipos_unificado") {
+      const cntEl = document.getElementById("modalProcCount");
+      const cKey = modalBackdrop.dataset.antKey;
+      const rows = cKey ? (DATA.anticiposMap[cKey] || []) : [];
+      if (cntEl && rows.length) {
+        const proc = rows.filter(r => r._procesado).length;
+        cntEl.textContent = `${proc} / ${rows.length}`;
+      }
+    }
+  } catch (err) {
+    cb.checked = !checked;
+    alert("No se pudo actualizar el campo procesado: " + (err.message || err));
+  } finally {
+    cb.disabled = false;
+  }
+});
+
+async function init() {
+  try {
+    const progress = { c: [0, 0], f: [0, 0], a: [0, 0], o: [0, 0] };
+    const updateLoadText = () => {
+      const done = progress.c[0] + progress.f[0] + progress.a[0] + progress.o[0];
+      const tot = progress.c[1] + progress.f[1] + progress.a[1] + progress.o[1];
+      const pct = tot ? Math.min(100, Math.round((done / tot) * 100)) : 0;
+      filteredBadge.textContent = `Cargando... ${pct}%`;
+      statsText.textContent = `Descargando desde Supabase: Consulta1 (${progress.c[0].toLocaleString("es-VE")}), Facturación (${progress.f[0].toLocaleString("es-VE")}), Pagos SAP (${progress.a[0].toLocaleString("es-VE")}), Pagos Odoo (${progress.o[0].toLocaleString("es-VE")})...`;
+    };
+
+    const [cObjs, fObjs, aObjs, oObjs] = await Promise.all([
+      fetchAllTable("consulta1", ["id", ...C_COLS, "procesado"], (d, t) => { progress.c = [d, t]; updateLoadText(); }),
+      fetchAllTable("reporte_fact_unificado_2025", F_COLS, (d, t) => { progress.f = [d, t]; updateLoadText(); }),
+      fetchAllTable("anticipos_unificado", ["id", ...A_COLS, "procesado"], (d, t) => { progress.a = [d, t]; updateLoadText(); }),
+      fetchAllTable("cotizaciones_unificado", COT_COLS, (d, t) => { progress.o = [d, t]; updateLoadText(); })
+    ]);
+
+    DATA.cRows = cObjs.map(obj => {
+      const row = C_COLS.map((col, idx) => {
+        const v = obj[col];
+        if (v === null || v === undefined) return "";
+        if (idx === 2) return fmtDisplayDate(v);
+        return v;
+      });
+      row._id = obj.id;
+      row._procesado = Boolean(obj.procesado);
+      DATA.cById.set(obj.id, row);
+      return row;
+    });
+
+    for (const obj of fObjs) {
+      const row = F_COLS.map((col, idx) => {
+        const v = obj[col];
+        if (v === null || v === undefined) return "";
+        if (idx === 5) return fmtDisplayDate(v);
+        return v;
+      });
+      const dKey = normDoc(row[6]);
+      if (dKey) {
+        if (!DATA.factMap[dKey]) DATA.factMap[dKey] = [];
+        DATA.factMap[dKey].push(row);
+      }
+    }
+
+    for (const obj of aObjs) {
+      const row = A_COLS.map((col, idx) => {
+        const v = obj[col];
+        if (v === null || v === undefined) return "";
+        if (idx === 9 || idx === 10) return fmtDisplayDate(v);
+        return v;
+      });
+      row._id = obj.id;
+      row._procesado = Boolean(obj.procesado);
+      DATA.aById.set(obj.id, row);
+      const cKey = normName(row[1]);
+      if (cKey) {
+        if (!DATA.anticiposMap[cKey]) DATA.anticiposMap[cKey] = [];
+        DATA.anticiposMap[cKey].push(row);
+      }
+    }
+
+    for (const obj of oObjs) {
+      const row = COT_COLS.map((col, idx) => {
+        const v = obj[col];
+        if (v === null || v === undefined) return "";
+        if (COT_DATE_IDXS.has(idx)) return fmtDisplayDate(v);
+        return v;
+      });
+      const cKey = normName(row[4]);
+      if (cKey) {
+        if (!DATA.cotizacionesMap[cKey]) DATA.cotizacionesMap[cKey] = [];
+        DATA.cotizacionesMap[cKey].push(row);
+      }
+    }
+
+    const statusSet = new Set();
+    const cotSet = new Set();
+    DATA.cRows.forEach(r => {
+      if (r[7]) statusSet.add(String(r[7]).trim());
+      if (!isNoCot(r[5])) cotSet.add(String(r[5]).trim());
+    });
+    Array.from(statusSet).sort().forEach(st => {
+      const opt = document.createElement("option");
+      opt.value = st;
+      opt.textContent = st;
+      statusFilter.appendChild(opt);
+    });
+    Array.from(cotSet).sort().forEach(ct => {
+      const opt = document.createElement("option");
+      opt.value = ct;
+      cotDatalist.appendChild(opt);
+    });
+
+    filteredRows = DATA.cRows;
+    renderTable();
+  } catch (err) {
+    console.error(err);
+    filteredBadge.textContent = "Error de conexión";
+    statsText.textContent = err.message || "No se pudieron cargar los datos de Supabase.";
+    tableBody.innerHTML = `<tr><td colspan="${allHeaders.length}" style="text-align:center;padding:32px;color:#991b1b;">Error al cargar datos desde Supabase: ${esc(err.message)}</td></tr>`;
+  }
+}
+
+init();
+</script>
+</body>
+</html>
