@@ -346,6 +346,24 @@
   }
   .kv-item .k { font-size: 11px; color: var(--muted); }
   .kv-item .v { font-size: 12px; font-weight: 600; color: var(--text); word-break: break-word; white-space: normal; }
+  .kv-item.kv-highlight {
+    background: var(--primary-soft);
+    border: 1px solid #bfdbfe;
+    border-radius: 8px;
+    padding: 8px 10px;
+  }
+  .kv-item.kv-highlight .k {
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--primary);
+  }
+  .kv-item.kv-highlight .v {
+    font-size: 18px;
+    font-weight: 800;
+    color: #0f172a;
+    font-variant-numeric: tabular-nums;
+    margin-top: 2px;
+  }
   .modal-table-wrap {
     border: 1px solid var(--border);
     border-radius: 8px;
@@ -531,6 +549,131 @@
     background: var(--primary);
     color: #fff;
   }
+  .criteria-banner {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px 18px;
+    margin-bottom: 10px;
+    padding: 8px 12px;
+    background: #f1f5f9;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    font-size: 12px;
+    color: #334155;
+  }
+  .criteria-banner .crit-item strong {
+    color: #0f172a;
+  }
+  .criteria-banner code {
+    background: #fff;
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    padding: 1px 6px;
+    font-size: 11px;
+    color: var(--primary);
+  }
+  /* Login Modal */
+  .login-backdrop {
+    position: fixed;
+    inset: 0;
+    background: rgba(15, 23, 42, 0.72);
+    backdrop-filter: blur(4px);
+    display: none;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+    z-index: 200;
+  }
+  .login-backdrop.open { display: flex; }
+  .login-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    width: 100%;
+    max-width: 380px;
+    padding: 24px;
+    box-shadow: 0 24px 54px rgba(15, 23, 42, 0.3);
+  }
+  .login-card h2 {
+    margin: 0 0 4px;
+    font-size: 18px;
+    color: #0f172a;
+  }
+  .login-card p {
+    margin: 0 0 18px;
+    font-size: 12px;
+    color: var(--muted);
+  }
+  .login-field {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    margin-bottom: 14px;
+  }
+  .login-field label {
+    font-size: 12px;
+    font-weight: 600;
+    color: #334155;
+  }
+  .login-field input {
+    width: 100%;
+    padding: 9px 12px;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    font-size: 13px;
+    outline: none;
+  }
+  .login-field input:focus {
+    border-color: var(--primary);
+    box-shadow: 0 0 0 3px rgba(29, 78, 216, 0.12);
+  }
+  .login-error {
+    display: none;
+    margin-bottom: 12px;
+    padding: 8px 10px;
+    border-radius: 8px;
+    background: var(--red-bg);
+    color: var(--red-tx);
+    font-size: 12px;
+    font-weight: 600;
+  }
+  .login-error.show { display: block; }
+  .login-btn {
+    width: 100%;
+    padding: 10px 14px;
+    border: none;
+    border-radius: 8px;
+    background: var(--primary);
+    color: #fff;
+    font-size: 13px;
+    font-weight: 700;
+    cursor: pointer;
+  }
+  .login-btn:hover { background: #1e40af; }
+  .login-btn:disabled { opacity: 0.6; cursor: not-allowed; }
+  .user-pill {
+    display: none;
+    align-items: center;
+    gap: 8px;
+    padding: 4px 10px;
+    border-radius: 999px;
+    background: #f1f5f9;
+    border: 1px solid var(--border);
+    font-size: 12px;
+    font-weight: 600;
+    color: #334155;
+  }
+  .user-pill.show { display: inline-flex; }
+  .logout-btn {
+    border: none;
+    background: transparent;
+    color: var(--red-tx);
+    font-size: 11px;
+    font-weight: 700;
+    cursor: pointer;
+    padding: 2px 4px;
+  }
+  .logout-btn:hover { text-decoration: underline; }
 </style>
 </head>
 <body>
@@ -555,7 +698,7 @@
     <select id="cotFilter">
       <option value="">Todas las cotizaciones</option>
       <option value="__NONE__">Sin cotización (#N/A, 0, vacío)</option>
-      <option value="__HAS__">Con cotización</option>
+      <option value="__HAS__" selected>Con cotización</option>
     </select>
     <input type="search" id="cotSearchInput" list="cotDatalist" placeholder="Cotización específica..." />
     <datalist id="cotDatalist"></datalist>
@@ -571,6 +714,10 @@
       <option value="250">250 por página</option>
     </select>
     <button type="button" id="clearFiltersBtn" class="clear-btn">Limpiar</button>
+    <span id="userPill" class="user-pill">
+      <span id="userPillName"></span>
+      <button type="button" id="logoutBtn" class="logout-btn" title="Cerrar sesión">Salir</button>
+    </span>
   </div>
 </header>
 
@@ -603,6 +750,23 @@
     </div>
     <div class="modal-body" id="modalBody"></div>
   </div>
+</div>
+
+<div class="login-backdrop open" id="loginBackdrop">
+  <form class="login-card" id="loginForm" autocomplete="on">
+    <h2>Iniciar sesión</h2>
+    <p>Archivo Central 2025 — Ingresa tus credenciales para continuar.</p>
+    <div id="loginError" class="login-error"></div>
+    <div class="login-field">
+      <label for="loginUser">Usuario</label>
+      <input type="text" id="loginUser" required autocomplete="username" placeholder="Ingresa tu usuario" />
+    </div>
+    <div class="login-field">
+      <label for="loginPass">Contraseña</label>
+      <input type="password" id="loginPass" required autocomplete="current-password" placeholder="Ingresa tu contraseña" />
+    </div>
+    <button type="submit" id="loginSubmitBtn" class="login-btn">Entrar</button>
+  </form>
 </div>
 
 <script>
@@ -820,6 +984,46 @@ function getAntAbsTotal(cKey) {
   return hasNum ? Math.abs(sum) : null;
 }
 
+function normPrincipal(v) {
+  if (v === null || v === undefined) return "";
+  const stripped = String(v).replace(/\blote\b[\s\S]*$/i, "").trim();
+  return normName(stripped);
+}
+
+function getOdooRowsForRow(cKey, dKey) {
+  const seen = new Set();
+  const out = [];
+  const addList = list => {
+    if (!list) return;
+    for (const row of list) {
+      if (!seen.has(row)) {
+        seen.add(row);
+        out.push(row);
+      }
+    }
+  };
+  if (cKey) addList(DATA.cotizacionesMap[cKey]);
+  const fRows = dKey ? DATA.factMap[dKey] : null;
+  if (fRows) {
+    for (const fRow of fRows) {
+      const pKey = normPrincipal(fRow[11]);
+      if (pKey) addList(DATA.cotizacionesMap[pKey]);
+    }
+  }
+  return out;
+}
+
+function getPrincipalLabels(dKey) {
+  const fRows = dKey ? DATA.factMap[dKey] : null;
+  if (!fRows) return [];
+  const labels = new Set();
+  for (const fRow of fRows) {
+    const pKey = normPrincipal(fRow[11]);
+    if (pKey) labels.add(pKey);
+  }
+  return Array.from(labels);
+}
+
 function isNoCot(val) {
   const s = String(val ?? "").trim().toUpperCase();
   return !s || s === "0" || s === "#N/A" || s === "N/A" || s === "-";
@@ -993,10 +1197,10 @@ function renderTable() {
       }
       if (idx === 6) {
         const antMatches = cKey ? DATA.anticiposMap[cKey] : null;
-        const cotMatches = cKey ? DATA.cotizacionesMap[cKey] : null;
-        const totalCnt = (antMatches ? antMatches.length : 0) + (cotMatches ? cotMatches.length : 0);
+        const odooMatches = getOdooRowsForRow(cKey, dKey);
+        const totalCnt = (antMatches ? antMatches.length : 0) + odooMatches.length;
         if (totalCnt > 0) {
-          return `<td><button class="link-btn client-btn" data-type="ant" data-key="${esc(cKey)}">${esc(val)} (${antMatches ? antMatches.length : 0} / ${cotMatches ? cotMatches.length : 0})</button></td>`;
+          return `<td><button class="link-btn client-btn" data-type="ant" data-key="${esc(cKey)}" data-dkey="${esc(dKey)}">${esc(val)} (${antMatches ? antMatches.length : 0} / ${odooMatches.length})</button></td>`;
         }
       }
       if (idx === 7) return `<td>${renderStatusBadge(val)}</td>`;
@@ -1056,7 +1260,9 @@ function openFactModal(dKey) {
     const items = DATA.fHeaders.map((h, i) => {
       const v = row[i];
       if (v === "" || v === null || v === undefined) return "";
-      return `<div class="kv-item"><div class="k">${esc(h)}</div><div class="v">${esc(v)}</div></div>`;
+      const isTotalUsd = i === IDX_FACT_TOTAL_USD;
+      const valHtml = isTotalUsd ? `$ ${fmtNum(v)}` : esc(v);
+      return `<div class="kv-item${isTotalUsd ? " kv-highlight" : ""}"><div class="k">${esc(h)}</div><div class="v">${valHtml}</div></div>`;
     }).join("");
     return `<div class="kv-card"><h3>Registro #${idx + 1}</h3><div class="kv-grid">${items}</div></div>`;
   }).join("");
@@ -1368,9 +1574,10 @@ function renderOdooModalTable() {
   });
 }
 
-function openConsultaPagosModal(cKey) {
+function openConsultaPagosModal(cKey, dKey = "") {
   const sapRows = DATA.anticiposMap[cKey] || [];
-  const odooRows = DATA.cotizacionesMap[cKey] || [];
+  const odooRows = getOdooRowsForRow(cKey, dKey);
+  const principalLabels = getPrincipalLabels(dKey);
   const sampleSap = sapRows[0] || [];
   const sampleOdoo = odooRows[0] || [];
   const cod = sampleSap[0] || "";
@@ -1395,6 +1602,15 @@ function openConsultaPagosModal(cKey) {
   const dateOnlyCount = crossMatchPagos(sapRows, odooRows, { useRef: false, useDate: true, useAmount: false }).totalMatches;
   const amtOnlyCount = crossMatchPagos(sapRows, odooRows, { useRef: false, useDate: false, useAmount: true }).totalMatches;
 
+  const principalInfo = principalLabels.length ? ` | Cliente Principal: ${principalLabels.join(", ")}` : "";
+  const sapCritText = `<code>nombre_cliente = "${esc(cKey || "N/D")}"</code>`;
+  const odooTerms = [];
+  if (cKey) odooTerms.push(`<code>cliente = "${esc(cKey)}"</code>`);
+  for (const p of principalLabels) {
+    if (p && p !== cKey) odooTerms.push(`<code>cliente = "${esc(p)}"</code>`);
+  }
+  const odooCritText = odooTerms.length ? odooTerms.join(" <strong>O</strong> ") : `<code>N/D</code>`;
+
   modalState = {
     sapRows,
     odooRows,
@@ -1407,7 +1623,7 @@ function openConsultaPagosModal(cKey) {
     odooSortDir: "asc",
     selectedSapIdx: null,
     selectedOdooIdx: null,
-    subtitleBase: `Código SAP: ${cod || "N/D"} | RIF: ${rif || "N/D"} | PAGOS SAP: ${sapRows.length} | PAGOS ODOO: ${odooRows.length}`
+    subtitleBase: `Código SAP: ${cod || "N/D"} | RIF: ${rif || "N/D"}${principalInfo} | PAGOS SAP: ${sapRows.length} | PAGOS ODOO: ${odooRows.length}`
   };
 
   const modalEl = document.getElementById("Consulta_Pagos");
@@ -1430,6 +1646,10 @@ function openConsultaPagosModal(cKey) {
   ].join("");
 
   modalBody.innerHTML = `
+    <div class="criteria-banner">
+      <div class="crit-item"><strong>Búsqueda PAGOS SAP:</strong> ${sapCritText}</div>
+      <div class="crit-item"><strong>Búsqueda PAGOS ODOO:</strong> ${odooCritText}</div>
+    </div>
     <div class="summary-grid">
       <div class="summary-card"><div class="lbl">PAGOS SAP (Registros)</div><div class="val">${sapRows.length}</div></div>
       <div class="summary-card"><div class="lbl">Suma Importe ML (VES)</div><div class="val">${fmtNum(sumML)}</div></div>
@@ -1588,8 +1808,9 @@ tableBody.addEventListener("click", e => {
   if (!btn) return;
   const type = btn.dataset.type;
   const key = btn.dataset.key;
+  const dkey = btn.dataset.dkey || "";
   if (type === "fact") openFactModal(key);
-  else if (type === "ant") openConsultaPagosModal(key);
+  else if (type === "ant") openConsultaPagosModal(key, dkey);
 });
 
 function closeModal() { modalBackdrop.classList.remove("open"); }
@@ -1773,8 +1994,12 @@ async function init() {
       cotDatalist.appendChild(opt);
     });
 
-    filteredRows = DATA.cRows;
-    renderTable();
+    if (statusSet.has("NO COMPENSADO")) {
+      statusFilter.value = "NO COMPENSADO";
+    }
+    cotFilter.value = "__HAS__";
+
+    applyFilters();
   } catch (err) {
     console.error(err);
     filteredBadge.textContent = "Error de conexión";
@@ -1783,7 +2008,83 @@ async function init() {
   }
 }
 
-init();
+const AUTH_STORAGE_KEY = "ac_auth_user";
+const loginBackdrop = document.getElementById("loginBackdrop");
+const loginForm = document.getElementById("loginForm");
+const loginUser = document.getElementById("loginUser");
+const loginPass = document.getElementById("loginPass");
+const loginError = document.getElementById("loginError");
+const loginSubmitBtn = document.getElementById("loginSubmitBtn");
+const userPill = document.getElementById("userPill");
+const userPillName = document.getElementById("userPillName");
+const logoutBtn = document.getElementById("logoutBtn");
+let dataLoaded = false;
+
+function showAuthenticatedApp(usuario) {
+  userPillName.textContent = usuario;
+  userPill.classList.add("show");
+  loginBackdrop.classList.remove("open");
+  if (!dataLoaded) {
+    dataLoaded = true;
+    init();
+  }
+}
+
+loginForm.addEventListener("submit", async e => {
+  e.preventDefault();
+  loginError.classList.remove("show");
+  const u = loginUser.value.trim();
+  const p = loginPass.value;
+  if (!u || !p) return;
+
+  loginSubmitBtn.disabled = true;
+  loginSubmitBtn.textContent = "Verificando...";
+  try {
+    const res = await fetch(`${SUPABASE_URL}/rest/v1/rpc/verificar_login`, {
+      method: "POST",
+      headers: {
+        "apikey": SUPABASE_KEY,
+        "Authorization": `Bearer ${SUPABASE_KEY}`,
+        "Content-Type": "application/json"
+      },
+      body: JSON.stringify({ p_usuario: u, p_password: p })
+    });
+    if (!res.ok) throw new Error(`Error ${res.status}: ${await res.text()}`);
+    const result = await res.json();
+    if (result && result.ok) {
+      sessionStorage.setItem(AUTH_STORAGE_KEY, result.usuario);
+      loginPass.value = "";
+      showAuthenticatedApp(result.usuario);
+    } else {
+      loginError.textContent = (result && result.error) || "Usuario o contraseña incorrectos";
+      loginError.classList.add("show");
+    }
+  } catch (err) {
+    loginError.textContent = "No se pudo verificar el acceso: " + (err.message || err);
+    loginError.classList.add("show");
+  } finally {
+    loginSubmitBtn.disabled = false;
+    loginSubmitBtn.textContent = "Entrar";
+  }
+});
+
+logoutBtn.addEventListener("click", () => {
+  sessionStorage.removeItem(AUTH_STORAGE_KEY);
+  userPill.classList.remove("show");
+  loginError.classList.remove("show");
+  loginUser.value = "";
+  loginPass.value = "";
+  loginBackdrop.classList.add("open");
+  loginUser.focus();
+});
+
+const savedUser = sessionStorage.getItem(AUTH_STORAGE_KEY);
+if (savedUser) {
+  showAuthenticatedApp(savedUser);
+} else {
+  loginBackdrop.classList.add("open");
+  setTimeout(() => loginUser.focus(), 50);
+}
 </script>
 </body>
 </html>
