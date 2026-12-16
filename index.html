@@ -1200,7 +1200,7 @@ function renderTable() {
         const odooMatches = getOdooRowsForRow(cKey, dKey);
         const totalCnt = (antMatches ? antMatches.length : 0) + odooMatches.length;
         if (totalCnt > 0) {
-          return `<td><button class="link-btn client-btn" data-type="ant" data-key="${esc(cKey)}" data-dkey="${esc(dKey)}">${esc(val)} (${antMatches ? antMatches.length : 0} / ${odooMatches.length})</button></td>`;
+          return `<td><button class="link-btn client-btn" data-type="ant" data-key="${esc(cKey)}" data-dkey="${esc(dKey)}" data-cot="${esc(r[5] ?? "")}">${esc(val)} (${antMatches ? antMatches.length : 0} / ${odooMatches.length})</button></td>`;
         }
       }
       if (idx === 7) return `<td>${renderStatusBadge(val)}</td>`;
@@ -1348,9 +1348,26 @@ function amountMatchScore(sapUsdRaw, odooUsdRaw) {
   return 0;
 }
 
-function crossMatchPagos(sapRows, odooRows, criteria = { useRef: true, useDate: true, useAmount: true }) {
-  const { useRef, useDate, useAmount } = criteria;
-  if (!useRef && !useDate && !useAmount) {
+function cotMatchScore(sr, or, cotVal) {
+  if (isNoCot(cotVal)) return 0;
+  const target = String(cotVal).trim().toUpperCase();
+  const odooCot = String(or[2] || "").trim().toUpperCase();
+  const odooLote = String(or[34] || "").trim().toUpperCase();
+  const odooOk = (odooCot === target || odooLote === target || odooCot.includes(target));
+  if (!odooOk) return 0;
+  const sapTxt = String(sr[17] || "").trim().toUpperCase();
+  const sapAsig = String(sr[4] || "").trim().toUpperCase();
+  const sapFact = String(sr[8] || "").trim().toUpperCase();
+  const sapOk = sapTxt.includes(target) || sapAsig.includes(target) || sapFact.includes(target);
+  return sapOk ? 1.0 : 0;
+}
+
+function crossMatchPagos(sapRows, odooRows, criteria = { useRef: true, useDate: true, useAmount: true, useCot: false, cotVal: "" }) {
+  const { useRef, useDate, useAmount, useCot, cotVal } = criteria;
+  if (!useRef && !useDate && !useAmount && !useCot) {
+    return { sapMatch: new Map(), odooMatch: new Map(), totalMatches: 0 };
+  }
+  if (useCot && isNoCot(cotVal)) {
     return { sapMatch: new Map(), odooMatch: new Map(), totalMatches: 0 };
   }
   const candidates = [];
@@ -1367,16 +1384,19 @@ function crossMatchPagos(sapRows, odooRows, criteria = { useRef: true, useDate: 
         dScore = minDays === null ? 0 : (minDays === 0 ? 1.0 : (minDays <= 3 ? 0.7 : 0));
       }
       const aScore = useAmount ? amountMatchScore(sr[15], or[30]) : 0;
+      const cScore = useCot ? cotMatchScore(sr, or, cotVal) : 0;
 
       if (useRef && rScore < 0.72) continue;
       if (useDate && dScore <= 0) continue;
       if (useAmount && aScore < 0.8) continue;
+      if (useCot && cScore <= 0) continue;
 
-      const totalScore = rScore * 3 + aScore * 2 + dScore * 1.5;
+      const totalScore = rScore * 3 + aScore * 2 + dScore * 1.5 + cScore * 2;
       const reasons = [];
       if (useRef) reasons.push(`Ref ${Math.round(rScore * 100)}%`);
       if (useDate) reasons.push(minDays === 0 ? "Fecha exacta" : `Fecha ±${minDays}d`);
       if (useAmount) reasons.push(aScore === 1.0 ? "Monto exacto" : "Monto ~");
+      if (useCot) reasons.push(`Cotización ${String(cotVal).trim()}`);
       candidates.push({ si, oi, totalScore, reason: reasons.join(" + ") });
     }
   }
@@ -1412,16 +1432,18 @@ let modalState = null;
 
 function isActiveCmpCol(idx, isSap) {
   if (!modalState || !modalState.criteria) return false;
-  const { useRef, useDate, useAmount } = modalState.criteria;
+  const { useRef, useDate, useAmount, useCot } = modalState.criteria;
   if (isSap) {
     if (useRef && idx === 4) return true;
     if (useDate && (idx === 9 || idx === 10)) return true;
     if (useAmount && idx === 15) return true;
+    if (useCot && idx === 17) return true;
     return false;
   }
   if (useRef && idx === 31) return true;
   if (useDate && idx === 25) return true;
   if (useAmount && idx === 30) return true;
+  if (useCot && idx === 2) return true;
   return false;
 }
 
@@ -1574,7 +1596,7 @@ function renderOdooModalTable() {
   });
 }
 
-function openConsultaPagosModal(cKey, dKey = "") {
+function openConsultaPagosModal(cKey, dKey = "", cotVal = "") {
   const sapRows = DATA.anticiposMap[cKey] || [];
   const odooRows = getOdooRowsForRow(cKey, dKey);
   const principalLabels = getPrincipalLabels(dKey);
@@ -1583,6 +1605,8 @@ function openConsultaPagosModal(cKey, dKey = "") {
   const cod = sampleSap[0] || "";
   const nom = sampleSap[1] || sampleOdoo[4] || cKey;
   const rif = sampleSap[2] || sampleOdoo[5] || "";
+  const hasCot = !isNoCot(cotVal);
+  const cotDisplay = hasCot ? String(cotVal).trim() : "Sin cotización";
 
   let sumML = 0, sumML3 = 0, procCount = 0;
   sapRows.forEach(r => {
@@ -1596,11 +1620,12 @@ function openConsultaPagosModal(cKey, dKey = "") {
     const vUsd = Number(r[30]); if (!Number.isNaN(vUsd)) sumOdooUsd += vUsd;
   });
 
-  const criteria = { useRef: true, useDate: true, useAmount: true };
+  const criteria = { useRef: true, useDate: true, useAmount: true, useCot: false, cotVal };
   const { sapMatch, odooMatch, totalMatches } = crossMatchPagos(sapRows, odooRows, criteria);
-  const refOnlyCount = crossMatchPagos(sapRows, odooRows, { useRef: true, useDate: false, useAmount: false }).totalMatches;
-  const dateOnlyCount = crossMatchPagos(sapRows, odooRows, { useRef: false, useDate: true, useAmount: false }).totalMatches;
-  const amtOnlyCount = crossMatchPagos(sapRows, odooRows, { useRef: false, useDate: false, useAmount: true }).totalMatches;
+  const refOnlyCount = crossMatchPagos(sapRows, odooRows, { useRef: true, useDate: false, useAmount: false, useCot: false, cotVal }).totalMatches;
+  const dateOnlyCount = crossMatchPagos(sapRows, odooRows, { useRef: false, useDate: true, useAmount: false, useCot: false, cotVal }).totalMatches;
+  const amtOnlyCount = crossMatchPagos(sapRows, odooRows, { useRef: false, useDate: false, useAmount: true, useCot: false, cotVal }).totalMatches;
+  const cotOnlyCount = hasCot ? crossMatchPagos(sapRows, odooRows, { useRef: false, useDate: false, useAmount: false, useCot: true, cotVal }).totalMatches : 0;
 
   const principalInfo = principalLabels.length ? ` | Cliente Principal: ${principalLabels.join(", ")}` : "";
   const sapCritText = `<code>nombre_cliente = "${esc(cKey || "N/D")}"</code>`;
@@ -1623,7 +1648,7 @@ function openConsultaPagosModal(cKey, dKey = "") {
     odooSortDir: "asc",
     selectedSapIdx: null,
     selectedOdooIdx: null,
-    subtitleBase: `Código SAP: ${cod || "N/D"} | RIF: ${rif || "N/D"}${principalInfo} | PAGOS SAP: ${sapRows.length} | PAGOS ODOO: ${odooRows.length}`
+    subtitleBase: `Código SAP: ${cod || "N/D"} | RIF: ${rif || "N/D"} | Cotización: ${cotDisplay}${principalInfo} | PAGOS SAP: ${sapRows.length} | PAGOS ODOO: ${odooRows.length}`
   };
 
   const modalEl = document.getElementById("Consulta_Pagos");
@@ -1647,6 +1672,7 @@ function openConsultaPagosModal(cKey, dKey = "") {
 
   modalBody.innerHTML = `
     <div class="criteria-banner">
+      <div class="crit-item"><strong>Cotización (Consulta1):</strong> <code>${esc(cotDisplay)}</code></div>
       <div class="crit-item"><strong>Búsqueda PAGOS SAP:</strong> ${sapCritText}</div>
       <div class="crit-item"><strong>Búsqueda PAGOS ODOO:</strong> ${odooCritText}</div>
     </div>
@@ -1676,6 +1702,11 @@ function openConsultaPagosModal(cKey, dKey = "") {
           <input type="checkbox" id="cmpAmountCheck" checked />
           <span>Monto ($)</span>
           <span class="cmp-count" title="Cruces encontrados comparando solo por Monto">${amtOnlyCount}</span>
+        </label>
+        <label class="cmp-check" title="Coincidencia con la Cotización de Consulta1 (${esc(cotDisplay)}) en Texto SAP y Cotización Odoo">
+          <input type="checkbox" id="cmpCotCheck" ${hasCot ? "" : "disabled"} />
+          <span>Cotización (${esc(cotDisplay)})</span>
+          <span class="cmp-count" title="Cruces encontrados comparando solo por Cotización">${cotOnlyCount}</span>
         </label>
       </div>
       <span>Haz clic en una fila para sombrearla y en los encabezados para ordenar.</span>
@@ -1731,7 +1762,9 @@ function openConsultaPagosModal(cKey, dKey = "") {
     modalState.criteria = {
       useRef: document.getElementById("cmpRefCheck").checked,
       useDate: document.getElementById("cmpDateCheck").checked,
-      useAmount: document.getElementById("cmpAmountCheck").checked
+      useAmount: document.getElementById("cmpAmountCheck").checked,
+      useCot: document.getElementById("cmpCotCheck").checked,
+      cotVal
     };
     const res = crossMatchPagos(modalState.sapRows, modalState.odooRows, modalState.criteria);
     modalState.sapMatch = res.sapMatch;
@@ -1745,6 +1778,7 @@ function openConsultaPagosModal(cKey, dKey = "") {
   document.getElementById("cmpRefCheck").addEventListener("change", recalcCrossMatch);
   document.getElementById("cmpDateCheck").addEventListener("change", recalcCrossMatch);
   document.getElementById("cmpAmountCheck").addEventListener("change", recalcCrossMatch);
+  document.getElementById("cmpCotCheck").addEventListener("change", recalcCrossMatch);
 
   document.getElementById("sapSearchInput").addEventListener("input", renderSapModalTable);
   document.getElementById("sapQuickFilter").addEventListener("change", renderSapModalTable);
@@ -1809,8 +1843,9 @@ tableBody.addEventListener("click", e => {
   const type = btn.dataset.type;
   const key = btn.dataset.key;
   const dkey = btn.dataset.dkey || "";
+  const cot = btn.dataset.cot || "";
   if (type === "fact") openFactModal(key);
-  else if (type === "ant") openConsultaPagosModal(key, dkey);
+  else if (type === "ant") openConsultaPagosModal(key, dkey, cot);
 });
 
 function closeModal() { modalBackdrop.classList.remove("open"); }
