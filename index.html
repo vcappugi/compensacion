@@ -72,7 +72,7 @@
     align-items: center;
     gap: 10px;
   }
-  input[type="search"], input[type="date"], select {
+  input[type="search"], input[type="date"], input[type="number"], select {
     padding: 8px 12px;
     border: 1px solid var(--border);
     border-radius: 8px;
@@ -83,8 +83,9 @@
   }
   input[type="search"] { width: 230px; }
   input[type="date"] { width: 140px; }
+  input[type="number"] { width: 95px; }
   #cotSearchInput { width: 175px; }
-  input[type="search"]:focus, input[type="date"]:focus, select:focus {
+  input[type="search"]:focus, input[type="date"]:focus, input[type="number"]:focus, select:focus {
     border-color: var(--primary);
     box-shadow: 0 0 0 3px rgba(29, 78, 216, 0.12);
   }
@@ -708,6 +709,17 @@
       <option value="ant">Solo con Anticipos vinculados</option>
       <option value="both">Con Factura y Anticipos</option>
     </select>
+    <div class="date-group">
+      <span>Dif ($)</span>
+      <input type="number" step="any" id="diffMin" placeholder="Mín" title="Diferencia mínima ($)" />
+      <span>a</span>
+      <input type="number" step="any" id="diffMax" placeholder="Máx" title="Diferencia máxima ($)" />
+    </div>
+    <select id="procFilter" title="Filtrar por estado Procesado">
+      <option value="">Procesado: Todos</option>
+      <option value="true">Procesado: Sí</option>
+      <option value="false">Procesado: No</option>
+    </select>
     <select id="pageSizeSelect">
       <option value="50">50 por página</option>
       <option value="100" selected>100 por página</option>
@@ -1119,6 +1131,9 @@ const cotFilter = document.getElementById("cotFilter");
 const cotSearchInput = document.getElementById("cotSearchInput");
 const cotDatalist = document.getElementById("cotDatalist");
 const linkFilter = document.getElementById("linkFilter");
+const diffMinInput = document.getElementById("diffMin");
+const diffMaxInput = document.getElementById("diffMax");
+const procFilter = document.getElementById("procFilter");
 const pageSizeSelect = document.getElementById("pageSizeSelect");
 const clearFiltersBtn = document.getElementById("clearFiltersBtn");
 const tableBody = document.getElementById("tableBody");
@@ -1136,6 +1151,13 @@ function applyFilters() {
   const cf = cotFilter.value;
   const cq = cotSearchInput.value.trim().toUpperCase();
   const lf = linkFilter.value;
+  const dMinRaw = diffMinInput.value.trim();
+  const dMaxRaw = diffMaxInput.value.trim();
+  const hasMin = dMinRaw !== "" && !Number.isNaN(Number(dMinRaw));
+  const hasMax = dMaxRaw !== "" && !Number.isNaN(Number(dMaxRaw));
+  const dMin = hasMin ? Number(dMinRaw) : 0;
+  const dMax = hasMax ? Number(dMaxRaw) : 0;
+  const pf = procFilter.value;
 
   filteredRows = DATA.cRows.filter(r => {
     if (dFrom || dTo) {
@@ -1148,6 +1170,8 @@ function applyFilters() {
     if (cf === "__NONE__" && !isNoCot(r[5])) return false;
     if (cf === "__HAS__" && isNoCot(r[5])) return false;
     if (cq && !String(r[5] || "").trim().toUpperCase().includes(cq)) return false;
+    if (pf === "true" && !r._procesado) return false;
+    if (pf === "false" && r._procesado) return false;
     const dKey = normDoc(r[3]);
     const cKey = normName(r[6]);
     const hasFact = Boolean(dKey && DATA.factMap[dKey]);
@@ -1155,6 +1179,14 @@ function applyFilters() {
     if (lf === "fact" && !hasFact) return false;
     if (lf === "ant" && !hasAnt) return false;
     if (lf === "both" && !(hasFact && hasAnt)) return false;
+    if (hasMin || hasMax) {
+      const factAbs = getFactAbsTotal(dKey);
+      const antAbs = getAntAbsTotal(cKey);
+      const diff = (factAbs !== null || antAbs !== null) ? (factAbs || 0) - (antAbs || 0) : null;
+      if (diff === null) return false;
+      if (hasMin && diff < dMin) return false;
+      if (hasMax && diff > dMax) return false;
+    }
     if (q) {
       const hay = r.join(" ").toUpperCase();
       if (!hay.includes(q)) return false;
@@ -1867,6 +1899,15 @@ cotSearchInput.addEventListener("input", () => {
   searchTimer = setTimeout(applyFilters, 180);
 });
 linkFilter.addEventListener("change", applyFilters);
+diffMinInput.addEventListener("input", () => {
+  clearTimeout(searchTimer);
+  searchTimer = setTimeout(applyFilters, 180);
+});
+diffMaxInput.addEventListener("input", () => {
+  clearTimeout(searchTimer);
+  searchTimer = setTimeout(applyFilters, 180);
+});
+procFilter.addEventListener("change", applyFilters);
 clearFiltersBtn.addEventListener("click", () => {
   searchInput.value = "";
   dateFromInput.value = "";
@@ -1875,6 +1916,9 @@ clearFiltersBtn.addEventListener("click", () => {
   cotFilter.value = "";
   cotSearchInput.value = "";
   linkFilter.value = "";
+  diffMinInput.value = "";
+  diffMaxInput.value = "";
+  procFilter.value = "";
   applyFilters();
 });
 pageSizeSelect.addEventListener("change", () => {
