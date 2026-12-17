@@ -66,6 +66,25 @@
     font-weight: 700;
     white-space: nowrap;
   }
+  .nav-link-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 7px 12px;
+    border-radius: 8px;
+    background: var(--primary-soft);
+    color: var(--primary);
+    border: 1px solid #bfdbfe;
+    font-size: 12px;
+    font-weight: 700;
+    text-decoration: none;
+    white-space: nowrap;
+  }
+  .nav-link-btn:hover {
+    background: var(--primary);
+    color: #fff;
+    border-color: var(--primary);
+  }
   .controls {
     display: flex;
     flex-wrap: wrap;
@@ -573,6 +592,27 @@
     font-size: 11px;
     color: var(--primary);
   }
+  .modal-global-filter {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 10px;
+    padding: 8px 12px;
+    background: #eff6ff;
+    border: 1px solid #bfdbfe;
+    border-radius: 8px;
+    font-size: 12px;
+  }
+  .modal-global-filter input[type="search"] {
+    width: 240px;
+    padding: 6px 10px;
+    font-size: 12px;
+  }
+  .modal-global-filter .clear-btn {
+    padding: 6px 10px;
+    font-size: 12px;
+  }
   /* Login Modal */
   .login-backdrop {
     position: fixed;
@@ -685,6 +725,7 @@
     <p>Haz clic en los enlaces de <strong>N° DOCUMENTO</strong> (Facturación) o <strong>CLIENTE</strong> (Consulta_Pagos: PAGOS SAP y PAGOS ODOO) para ver el detalle en modal.</p>
   </div>
   <div class="controls">
+    <a href="cotizaciones.html" class="nav-link-btn">Cotizaciones Unificado ↗</a>
     <span id="filteredBadge" class="count-pill">Conectando a Supabase...</span>
     <input type="search" id="searchInput" placeholder="Buscar por documento, VIM, cotización, cliente..." />
     <div class="date-group">
@@ -866,6 +907,7 @@ const DATA = {
   factMap: Object.create(null),
   anticiposMap: Object.create(null),
   cotizacionesMap: Object.create(null),
+  allCotRows: [],
   cById: new Map(),
   aById: new Map()
 };
@@ -1629,65 +1671,53 @@ function renderOdooModalTable() {
 }
 
 function openConsultaPagosModal(cKey, dKey = "", cotVal = "") {
-  const sapRows = DATA.anticiposMap[cKey] || [];
-  const odooRows = getOdooRowsForRow(cKey, dKey);
+  const baseSapRows = DATA.anticiposMap[cKey] || [];
+  const baseOdooRows = getOdooRowsForRow(cKey, dKey);
   const principalLabels = getPrincipalLabels(dKey);
-  const sampleSap = sapRows[0] || [];
-  const sampleOdoo = odooRows[0] || [];
+  const sampleSap = baseSapRows[0] || [];
+  const sampleOdoo = baseOdooRows[0] || [];
   const cod = sampleSap[0] || "";
   const nom = sampleSap[1] || sampleOdoo[4] || cKey;
   const rif = sampleSap[2] || sampleOdoo[5] || "";
   const hasCot = !isNoCot(cotVal);
   const cotDisplay = hasCot ? String(cotVal).trim() : "Sin cotización";
 
-  let sumML = 0, sumML3 = 0, procCount = 0;
-  sapRows.forEach(r => {
-    const vML = Number(r[13]); if (!Number.isNaN(vML)) sumML += vML;
-    const vML3 = Number(r[15]); if (!Number.isNaN(vML3)) sumML3 += vML3;
-    if (r._procesado) procCount++;
-  });
-
-  let sumOdooUsd = 0;
-  odooRows.forEach(r => {
-    const vUsd = Number(r[30]); if (!Number.isNaN(vUsd)) sumOdooUsd += vUsd;
-  });
-
-  const criteria = { useRef: true, useDate: true, useAmount: true, useCot: false, cotVal };
-  const { sapMatch, odooMatch, totalMatches } = crossMatchPagos(sapRows, odooRows, criteria);
-  const refOnlyCount = crossMatchPagos(sapRows, odooRows, { useRef: true, useDate: false, useAmount: false, useCot: false, cotVal }).totalMatches;
-  const dateOnlyCount = crossMatchPagos(sapRows, odooRows, { useRef: false, useDate: true, useAmount: false, useCot: false, cotVal }).totalMatches;
-  const amtOnlyCount = crossMatchPagos(sapRows, odooRows, { useRef: false, useDate: false, useAmount: true, useCot: false, cotVal }).totalMatches;
-  const cotOnlyCount = hasCot ? crossMatchPagos(sapRows, odooRows, { useRef: false, useDate: false, useAmount: false, useCot: true, cotVal }).totalMatches : 0;
-
   const principalInfo = principalLabels.length ? ` | Cliente Principal: ${principalLabels.join(", ")}` : "";
-  const sapCritText = `<code>nombre_cliente = "${esc(cKey || "N/D")}"</code>`;
+  const baseSapCritText = `<code>nombre_cliente = "${esc(cKey || "N/D")}"</code>`;
   const odooTerms = [];
   if (cKey) odooTerms.push(`<code>cliente = "${esc(cKey)}"</code>`);
   for (const p of principalLabels) {
     if (p && p !== cKey) odooTerms.push(`<code>cliente = "${esc(p)}"</code>`);
   }
-  const odooCritText = odooTerms.length ? odooTerms.join(" <strong>O</strong> ") : `<code>N/D</code>`;
+  const baseOdooCritText = odooTerms.length ? odooTerms.join(" <strong>O</strong> ") : `<code>N/D</code>`;
+  const baseSubtitle = `Código SAP: ${cod || "N/D"} | RIF: ${rif || "N/D"} | Cotización: ${cotDisplay}${principalInfo}`;
+
+  const criteria = { useRef: true, useDate: true, useAmount: true, useCot: false, cotVal };
 
   modalState = {
-    sapRows,
-    odooRows,
+    sapRows: baseSapRows,
+    odooRows: baseOdooRows,
+    baseSapRows,
+    baseOdooRows,
+    baseSapCritText,
+    baseOdooCritText,
+    baseSubtitle,
     criteria,
-    sapMatch,
-    odooMatch,
+    sapMatch: new Map(),
+    odooMatch: new Map(),
     sapSortCol: null,
     sapSortDir: "asc",
     odooSortCol: null,
     odooSortDir: "asc",
     selectedSapIdx: null,
     selectedOdooIdx: null,
-    subtitleBase: `Código SAP: ${cod || "N/D"} | RIF: ${rif || "N/D"} | Cotización: ${cotDisplay}${principalInfo} | PAGOS SAP: ${sapRows.length} | PAGOS ODOO: ${odooRows.length}`
+    subtitleBase: ""
   };
 
   const modalEl = document.getElementById("Consulta_Pagos");
   if (modalEl) modalEl.classList.add("modal-wide");
 
   modalTitle.textContent = `Consulta_Pagos — ${nom}`;
-  modalSubtitle.textContent = `${modalState.subtitleBase} | Cruces: ${totalMatches}`;
 
   const sapThs = [
     `<th data-sort-key="procesado">Procesado<span class="sort-ind"></span></th>`,
@@ -1703,19 +1733,25 @@ function openConsultaPagosModal(cKey, dKey = "", cotVal = "") {
   ].join("");
 
   modalBody.innerHTML = `
+    <div class="modal-global-filter">
+      <label for="modalCotFilterInput"><strong>Filtro general por Cotización:</strong></label>
+      <input type="search" id="modalCotFilterInput" list="cotDatalist" placeholder="Escribe o selecciona una cotización (ej. CD14595)..." />
+      ${hasCot ? `<button type="button" class="clear-btn" id="modalUseRowCotBtn">Usar ${esc(cotDisplay)}</button>` : ""}
+      <button type="button" class="clear-btn" id="modalClearCotBtn">Ver solo cliente actual</button>
+    </div>
     <div class="criteria-banner">
       <div class="crit-item"><strong>Cotización (Consulta1):</strong> <code>${esc(cotDisplay)}</code></div>
-      <div class="crit-item"><strong>Búsqueda PAGOS SAP:</strong> ${sapCritText}</div>
-      <div class="crit-item"><strong>Búsqueda PAGOS ODOO:</strong> ${odooCritText}</div>
+      <div class="crit-item"><strong>Búsqueda PAGOS SAP:</strong> <span id="sapCritSpan">${baseSapCritText}</span></div>
+      <div class="crit-item"><strong>Búsqueda PAGOS ODOO:</strong> <span id="odooCritSpan">${baseOdooCritText}</span></div>
     </div>
     <div class="summary-grid">
-      <div class="summary-card"><div class="lbl">PAGOS SAP (Registros)</div><div class="val">${sapRows.length}</div></div>
-      <div class="summary-card"><div class="lbl">Suma Importe ML (VES)</div><div class="val">${fmtNum(sumML)}</div></div>
-      <div class="summary-card"><div class="lbl">Suma Importe ML3 (USD)</div><div class="val">${fmtNum(sumML3)}</div></div>
-      <div class="summary-card"><div class="lbl">Procesados SAP</div><div class="val" id="modalProcCount">${procCount} / ${sapRows.length}</div></div>
-      <div class="summary-card"><div class="lbl">PAGOS ODOO (Registros)</div><div class="val">${odooRows.length}</div></div>
-      <div class="summary-card"><div class="lbl">Suma Monto Total Odoo ($)</div><div class="val">${fmtNum(sumOdooUsd)}</div></div>
-      <div class="summary-card"><div class="lbl">Cruces Detectados</div><div class="val" id="modalMatchCount">${totalMatches}</div></div>
+      <div class="summary-card"><div class="lbl">PAGOS SAP (Registros)</div><div class="val" id="modalSapCount">0</div></div>
+      <div class="summary-card"><div class="lbl">Suma Importe ML (VES)</div><div class="val" id="modalSapMl">0,00</div></div>
+      <div class="summary-card"><div class="lbl">Suma Importe ML3 (USD)</div><div class="val" id="modalSapMl3">0,00</div></div>
+      <div class="summary-card"><div class="lbl">Procesados SAP</div><div class="val" id="modalProcCount">0 / 0</div></div>
+      <div class="summary-card"><div class="lbl">PAGOS ODOO (Registros)</div><div class="val" id="modalOdooCount">0</div></div>
+      <div class="summary-card"><div class="lbl">Suma Monto Total Odoo ($)</div><div class="val" id="modalOdooUsd">0,00</div></div>
+      <div class="summary-card"><div class="lbl">Cruces Detectados</div><div class="val" id="modalMatchCount">0</div></div>
     </div>
     <div class="legend-bar">
       <div class="cmp-controls">
@@ -1723,22 +1759,22 @@ function openConsultaPagosModal(cKey, dKey = "", cotVal = "") {
         <label class="cmp-check" title="Asignación (SAP) vs Referencia (Odoo) con lógica difusa">
           <input type="checkbox" id="cmpRefCheck" checked />
           <span>Referencia (Asignación / Referencia)</span>
-          <span class="cmp-count" title="Cruces encontrados comparando solo por Referencia">${refOnlyCount}</span>
+          <span class="cmp-count" id="cmpRefCount" title="Cruces encontrados comparando solo por Referencia">0</span>
         </label>
         <label class="cmp-check" title="Fecha doc. / Fe.contab. (SAP) vs Fecha del pago (Odoo)">
           <input type="checkbox" id="cmpDateCheck" checked />
           <span>Fecha</span>
-          <span class="cmp-count" title="Cruces encontrados comparando solo por Fecha">${dateOnlyCount}</span>
+          <span class="cmp-count" id="cmpDateCount" title="Cruces encontrados comparando solo por Fecha">0</span>
         </label>
         <label class="cmp-check" title="Valor absoluto de Importe en ML3 (SAP) vs Monto total ($) (Odoo)">
           <input type="checkbox" id="cmpAmountCheck" checked />
           <span>Monto ($)</span>
-          <span class="cmp-count" title="Cruces encontrados comparando solo por Monto">${amtOnlyCount}</span>
+          <span class="cmp-count" id="cmpAmountCount" title="Cruces encontrados comparando solo por Monto">0</span>
         </label>
-        <label class="cmp-check" title="Coincidencia con la Cotización de Consulta1 (${esc(cotDisplay)}) en Texto SAP y Cotización Odoo">
+        <label class="cmp-check" title="Coincidencia con la Cotización (${esc(cotDisplay)}) en Texto SAP y Cotización Odoo">
           <input type="checkbox" id="cmpCotCheck" ${hasCot ? "" : "disabled"} />
-          <span>Cotización (${esc(cotDisplay)})</span>
-          <span class="cmp-count" title="Cruces encontrados comparando solo por Cotización">${cotOnlyCount}</span>
+          <span id="cmpCotLabel">Cotización (${esc(cotDisplay)})</span>
+          <span class="cmp-count" id="cmpCotCount" title="Cruces encontrados comparando solo por Cotización">0</span>
         </label>
       </div>
       <span>Haz clic en una fila para sombrearla y en los encabezados para ordenar.</span>
@@ -1747,7 +1783,7 @@ function openConsultaPagosModal(cKey, dKey = "", cotVal = "") {
       <div class="panel-box">
         <div class="panel-title">
           <span>PAGOS SAP</span>
-          <span class="panel-count" id="sapPanelCount">${sapRows.length} registro(s)</span>
+          <span class="panel-count" id="sapPanelCount">${baseSapRows.length} registro(s)</span>
         </div>
         <div class="panel-toolbar">
           <input type="search" id="sapSearchInput" placeholder="Filtrar PAGOS SAP (asignación, fecha, monto, texto...)" />
@@ -1769,7 +1805,7 @@ function openConsultaPagosModal(cKey, dKey = "", cotVal = "") {
       <div class="panel-box">
         <div class="panel-title">
           <span>PAGOS ODOO</span>
-          <span class="panel-count" id="odooPanelCount">${odooRows.length} registro(s)</span>
+          <span class="panel-count" id="odooPanelCount">${baseOdooRows.length} registro(s)</span>
         </div>
         <div class="panel-toolbar">
           <input type="search" id="odooSearchInput" placeholder="Filtrar PAGOS ODOO (cotización, referencia, fecha, monto...)" />
@@ -1789,6 +1825,128 @@ function openConsultaPagosModal(cKey, dKey = "", cotVal = "") {
     </div>
   `;
 
+  const refreshModalData = () => {
+    if (!modalState) return;
+    const { sapRows, odooRows, criteria } = modalState;
+
+    let sumML = 0, sumML3 = 0, procCount = 0;
+    sapRows.forEach(r => {
+      const vML = Number(r[13]); if (!Number.isNaN(vML)) sumML += vML;
+      const vML3 = Number(r[15]); if (!Number.isNaN(vML3)) sumML3 += vML3;
+      if (r._procesado) procCount++;
+    });
+    let sumOdooUsd = 0;
+    odooRows.forEach(r => {
+      const vUsd = Number(r[30]); if (!Number.isNaN(vUsd)) sumOdooUsd += vUsd;
+    });
+
+    const res = crossMatchPagos(sapRows, odooRows, criteria);
+    modalState.sapMatch = res.sapMatch;
+    modalState.odooMatch = res.odooMatch;
+
+    const activeCot = criteria.cotVal || "";
+    const activeHasCot = !isNoCot(activeCot);
+    const refOnly = crossMatchPagos(sapRows, odooRows, { useRef: true, useDate: false, useAmount: false, useCot: false, cotVal: activeCot }).totalMatches;
+    const dateOnly = crossMatchPagos(sapRows, odooRows, { useRef: false, useDate: true, useAmount: false, useCot: false, cotVal: activeCot }).totalMatches;
+    const amtOnly = crossMatchPagos(sapRows, odooRows, { useRef: false, useDate: false, useAmount: true, useCot: false, cotVal: activeCot }).totalMatches;
+    const cotOnly = activeHasCot ? crossMatchPagos(sapRows, odooRows, { useRef: false, useDate: false, useAmount: false, useCot: true, cotVal: activeCot }).totalMatches : 0;
+
+    document.getElementById("modalSapCount").textContent = sapRows.length;
+    document.getElementById("modalSapMl").textContent = fmtNum(sumML);
+    document.getElementById("modalSapMl3").textContent = fmtNum(sumML3);
+    document.getElementById("modalProcCount").textContent = `${procCount} / ${sapRows.length}`;
+    document.getElementById("modalOdooCount").textContent = odooRows.length;
+    document.getElementById("modalOdooUsd").textContent = fmtNum(sumOdooUsd);
+    document.getElementById("modalMatchCount").textContent = res.totalMatches;
+
+    document.getElementById("cmpRefCount").textContent = refOnly;
+    document.getElementById("cmpDateCount").textContent = dateOnly;
+    document.getElementById("cmpAmountCount").textContent = amtOnly;
+    document.getElementById("cmpCotCount").textContent = cotOnly;
+    const cotChk = document.getElementById("cmpCotCheck");
+    cotChk.disabled = !activeHasCot;
+    if (!activeHasCot) cotChk.checked = false;
+    document.getElementById("cmpCotLabel").textContent = `Cotización (${activeHasCot ? activeCot : "Sin cotización"})`;
+
+    modalSubtitle.textContent = `${modalState.subtitleBase} | PAGOS SAP: ${sapRows.length} | PAGOS ODOO: ${odooRows.length} | Cruces: ${res.totalMatches}`;
+    renderSapModalTable();
+    renderOdooModalTable();
+  };
+
+  const applyModalCotFilter = rawQ => {
+    if (!modalState) return;
+    const q = String(rawQ || "").trim().toUpperCase();
+    modalState.selectedSapIdx = null;
+    modalState.selectedOdooIdx = null;
+    if (!q) {
+      modalState.sapRows = modalState.baseSapRows;
+      modalState.odooRows = modalState.baseOdooRows;
+      modalState.criteria.cotVal = cotVal;
+      modalState.subtitleBase = baseSubtitle;
+      document.getElementById("sapCritSpan").innerHTML = modalState.baseSapCritText;
+      document.getElementById("odooCritSpan").innerHTML = modalState.baseOdooCritText;
+      refreshModalData();
+      return;
+    }
+
+    const invClients = new Set();
+    let invCount = 0;
+    for (const r of DATA.cRows) {
+      const c1 = String(r[5] || "").trim().toUpperCase();
+      const c2 = String(r[10] || "").trim().toUpperCase();
+      if (c1.includes(q) || c2.includes(q)) {
+        invCount++;
+        const ck = normName(r[6]);
+        if (ck) invClients.add(ck);
+      }
+    }
+
+    const sapSeen = new Set();
+    const filteredSap = [];
+    for (const ck of invClients) {
+      const list = DATA.anticiposMap[ck];
+      if (!list) continue;
+      for (const row of list) {
+        if (!sapSeen.has(row)) {
+          sapSeen.add(row);
+          filteredSap.push(row);
+        }
+      }
+    }
+
+    const filteredOdoo = DATA.allCotRows.filter(row => {
+      const oc1 = String(row[2] || "").trim().toUpperCase();
+      const oc2 = String(row[34] || "").trim().toUpperCase();
+      return oc1.includes(q) || oc2.includes(q);
+    });
+
+    modalState.sapRows = filteredSap;
+    modalState.odooRows = filteredOdoo;
+    modalState.criteria.cotVal = q;
+    modalState.subtitleBase = `Filtro global Cotización: ${q} (${invCount} factura(s) en Consulta1, ${invClients.size} cliente(s))`;
+    document.getElementById("sapCritSpan").innerHTML = `<code>Clientes de ${invCount} factura(s) con cotización "${esc(q)}" (${invClients.size} cliente(s))</code>`;
+    document.getElementById("odooCritSpan").innerHTML = `<code>cotizacion incluye "${esc(q)}"</code>`;
+    refreshModalData();
+  };
+
+  const modalCotInput = document.getElementById("modalCotFilterInput");
+  let modalCotTimer;
+  modalCotInput.addEventListener("input", () => {
+    clearTimeout(modalCotTimer);
+    modalCotTimer = setTimeout(() => applyModalCotFilter(modalCotInput.value), 180);
+  });
+  const useRowCotBtn = document.getElementById("modalUseRowCotBtn");
+  if (useRowCotBtn) {
+    useRowCotBtn.addEventListener("click", () => {
+      modalCotInput.value = cotDisplay;
+      applyModalCotFilter(cotDisplay);
+    });
+  }
+  document.getElementById("modalClearCotBtn").addEventListener("click", () => {
+    modalCotInput.value = "";
+    applyModalCotFilter("");
+  });
+
   const recalcCrossMatch = () => {
     if (!modalState) return;
     modalState.criteria = {
@@ -1796,16 +1954,9 @@ function openConsultaPagosModal(cKey, dKey = "", cotVal = "") {
       useDate: document.getElementById("cmpDateCheck").checked,
       useAmount: document.getElementById("cmpAmountCheck").checked,
       useCot: document.getElementById("cmpCotCheck").checked,
-      cotVal
+      cotVal: modalState.criteria.cotVal
     };
-    const res = crossMatchPagos(modalState.sapRows, modalState.odooRows, modalState.criteria);
-    modalState.sapMatch = res.sapMatch;
-    modalState.odooMatch = res.odooMatch;
-    const cntEl = document.getElementById("modalMatchCount");
-    if (cntEl) cntEl.textContent = res.totalMatches;
-    modalSubtitle.textContent = `${modalState.subtitleBase} | Cruces: ${res.totalMatches}`;
-    renderSapModalTable();
-    renderOdooModalTable();
+    refreshModalData();
   };
   document.getElementById("cmpRefCheck").addEventListener("change", recalcCrossMatch);
   document.getElementById("cmpDateCheck").addEventListener("change", recalcCrossMatch);
@@ -1853,8 +2004,8 @@ function openConsultaPagosModal(cKey, dKey = "", cotVal = "") {
     tr.classList.add("modal-selected-row");
   });
 
-  renderSapModalTable();
-  renderOdooModalTable();
+  modalState.subtitleBase = baseSubtitle;
+  refreshModalData();
 
   modalBackdrop.dataset.antKey = cKey;
   modalBackdrop.classList.add("open");
@@ -2041,6 +2192,7 @@ async function init() {
       }
     }
 
+    DATA.allCotRows = [];
     for (const obj of oObjs) {
       const row = COT_COLS.map((col, idx) => {
         const v = obj[col];
@@ -2048,6 +2200,7 @@ async function init() {
         if (COT_DATE_IDXS.has(idx)) return fmtDisplayDate(v);
         return v;
       });
+      DATA.allCotRows.push(row);
       const cKey = normName(row[4]);
       if (cKey) {
         if (!DATA.cotizacionesMap[cKey]) DATA.cotizacionesMap[cKey] = [];
