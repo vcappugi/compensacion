@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>Archivo Central 2025 — Consulta 1 (Supabase)</title>
+<title>EXPEDIENTES REGISTRADOS EN SAP</title>
 <style>
   :root {
     --bg: #f4f6f9;
@@ -721,11 +721,12 @@
 
 <header>
   <div class="title-block">
-    <h1>Archivo Central 2025 — Consulta 1</h1>
+    <h1>EXPEDIENTES REGISTRADOS EN SAP</h1>
     <p>Haz clic en los enlaces de <strong>N° DOCUMENTO</strong> (Facturación) o <strong>CLIENTE</strong> (Consulta_Pagos: PAGOS SAP y PAGOS ODOO) para ver el detalle en modal.</p>
   </div>
   <div class="controls">
     <a href="cotizaciones.html" class="nav-link-btn">Cotizaciones Unificado ↗</a>
+    <a href="guia_compensacion.html" class="nav-link-btn" target="_blank" rel="noopener">Guía de Compensación ↗</a>
     <span id="filteredBadge" class="count-pill">Conectando a Supabase...</span>
     <input type="search" id="searchInput" placeholder="Buscar por documento, VIM, cotización, cliente..." />
     <div class="date-group">
@@ -903,11 +904,11 @@ const DATA = {
   fHeaders: F_HEADERS,
   aHeaders: A_HEADERS,
   cotHeaders: COT_HEADERS,
-  cRows: [],
+  pageRows: [],
+  totalFiltered: 0,
   factMap: Object.create(null),
-  anticiposMap: Object.create(null),
-  cotizacionesMap: Object.create(null),
-  allCotRows: [],
+  antSummary: Object.create(null),
+  odooCounts: Object.create(null),
   cById: new Map(),
   aById: new Map()
 };
@@ -952,7 +953,51 @@ function toIsoDate(dStr) {
   return m ? `${m[3]}-${m[2]}-${m[1]}` : "";
 }
 
-async function fetchRange(table, selectCols, from, to, withCount = false) {
+function sanitizePostgrestVal(s) {
+  return String(s || "").trim().replace(/[(),*]/g, " ").replace(/\s+/g, " ").trim();
+}
+
+function buildConsulta1Query() {
+  const andParts = [];
+  const q = sanitizePostgrestVal(searchInput.value);
+  const dFrom = dateFromInput.value;
+  const dTo = dateToInput.value;
+  const st = statusFilter.value;
+  const cf = cotFilter.value;
+  const cq = sanitizePostgrestVal(cotSearchInput.value);
+  const pf = procFilter.value;
+
+  if (dFrom) andParts.push(`content_fecha.gte.${dFrom}`);
+  if (dTo) andParts.push(`content_fecha.lte.${dTo}`);
+  if (st) andParts.push(`content_estatus.eq.${st}`);
+  if (cf === "__NONE__") {
+    andParts.push("or(cotizacion.is.null,cotizacion.eq.,cotizacion.eq.0,cotizacion.eq.%23N/A,cotizacion.eq.N/A,cotizacion.eq.-)");
+  } else if (cf === "__HAS__") {
+    andParts.push("cotizacion.not.is.null,cotizacion.neq.,cotizacion.neq.0,cotizacion.neq.%23N/A,cotizacion.neq.N/A,cotizacion.neq.-");
+  }
+  if (cq) andParts.push(`cotizacion.ilike.*${cq}*`);
+  if (pf === "true") andParts.push("procesado.eq.true");
+  else if (pf === "false") andParts.push("procesado.eq.false");
+  if (q) {
+    andParts.push(`or(content_n_documento.ilike.*${q}*,vim.ilike.*${q}*,cotizacion.ilike.*${q}*,content_cliente.ilike.*${q}*,content_comentario.ilike.*${q}*,content_cotizacion.ilike.*${q}*,content_observ.ilike.*${q}*,name.ilike.*${q}*)`);
+  }
+
+  const params = new URLSearchParams();
+  params.set("select", ["id", ...C_COLS, "procesado"].join(","));
+  if (andParts.length) {
+    params.set("and", `(${andParts.join(",")})`);
+  }
+  let orderExpr = "id.asc";
+  if (sortCol >= 0 && sortCol < C_COLS.length) {
+    orderExpr = `${C_COLS[sortCol]}.${sortDir}.nullslast,id.asc`;
+  } else if (sortCol === 19) {
+    orderExpr = `procesado.${sortDir}.nullslast,id.asc`;
+  }
+  params.set("order", orderExpr);
+  return params.toString();
+}
+
+async function fetchConsulta1Range(queryStr, from, to, withCount = false, signal = undefined) {
   const headers = {
     "apikey": SUPABASE_KEY,
     "Authorization": `Bearer ${SUPABASE_KEY}`,
@@ -960,11 +1005,9 @@ async function fetchRange(table, selectCols, from, to, withCount = false) {
     "Range": `${from}-${to}`
   };
   if (withCount) headers["Prefer"] = "count=exact";
-  const url = `${SUPABASE_URL}/rest/v1/${table}?select=${selectCols}&order=id.asc`;
-  const res = await fetch(url, { headers });
-  if (!res.ok) {
-    throw new Error(`Error ${res.status} en ${table}: ${await res.text()}`);
-  }
+  const url = `${SUPABASE_URL}/rest/v1/consulta1?${queryStr}`;
+  const res = await fetch(url, { headers, signal });
+  if (!res.ok) throw new Error(`Error ${res.status} en consulta1: ${await res.text()}`);
   const rows = await res.json();
   let total = null;
   if (withCount) {
@@ -975,32 +1018,19 @@ async function fetchRange(table, selectCols, from, to, withCount = false) {
   return { rows, total };
 }
 
-async function fetchAllTable(table, cols, onProgress) {
-  const PAGE = 1000;
-  const selectCols = cols.join(",");
-  const first = await fetchRange(table, selectCols, 0, PAGE - 1, true);
-  const all = first.rows.slice();
-  const total = first.total ?? all.length;
-  if (onProgress) onProgress(all.length, total);
-
-  if (total > PAGE) {
-    const ranges = [];
-    for (let start = PAGE; start < total; start += PAGE) {
-      ranges.push([start, Math.min(start + PAGE - 1, total - 1)]);
-    }
-    const CONCURRENCY = 6;
-    for (let i = 0; i < ranges.length; i += CONCURRENCY) {
-      const chunk = ranges.slice(i, i + CONCURRENCY);
-      const results = await Promise.all(
-        chunk.map(([s, e]) => fetchRange(table, selectCols, s, e, false))
-      );
-      for (const r of results) {
-        for (const row of r.rows) all.push(row);
-      }
-      if (onProgress) onProgress(all.length, total);
-    }
-  }
-  return all;
+async function callRpc(fnName, payload, signal = undefined) {
+  const res = await fetch(`${SUPABASE_URL}/rest/v1/rpc/${fnName}`, {
+    method: "POST",
+    headers: {
+      "apikey": SUPABASE_KEY,
+      "Authorization": `Bearer ${SUPABASE_KEY}`,
+      "Content-Type": "application/json"
+    },
+    body: JSON.stringify(payload),
+    signal
+  });
+  if (!res.ok) throw new Error(`Error ${res.status} en ${fnName}: ${await res.text()}`);
+  return res.json();
 }
 
 const IDX_FACT_TOTAL_USD = F_HEADERS.indexOf("TOTAL FACTURA $");
@@ -1023,19 +1053,10 @@ function getFactAbsTotal(dKey) {
 }
 
 function getAntAbsTotal(cKey) {
-  const rows = cKey ? DATA.anticiposMap[cKey] : null;
-  if (!rows || !rows.length || IDX_ANT_TOTAL_USD < 0) return null;
-  let sum = 0;
-  let hasNum = false;
-  for (const row of rows) {
-    const raw = row[IDX_ANT_TOTAL_USD];
-    const v = Number(raw);
-    if (raw !== "" && raw !== null && raw !== undefined && !Number.isNaN(v)) {
-      sum += v;
-      hasNum = true;
-    }
-  }
-  return hasNum ? Math.abs(sum) : null;
+  const s = cKey ? DATA.antSummary[cKey] : null;
+  if (!s || s.total_abs === null || s.total_abs === undefined) return null;
+  const v = Number(s.total_abs);
+  return Number.isNaN(v) ? null : v;
 }
 
 function normPrincipal(v) {
@@ -1044,27 +1065,13 @@ function normPrincipal(v) {
   return normName(stripped);
 }
 
-function getOdooRowsForRow(cKey, dKey) {
-  const seen = new Set();
-  const out = [];
-  const addList = list => {
-    if (!list) return;
-    for (const row of list) {
-      if (!seen.has(row)) {
-        seen.add(row);
-        out.push(row);
-      }
-    }
-  };
-  if (cKey) addList(DATA.cotizacionesMap[cKey]);
-  const fRows = dKey ? DATA.factMap[dKey] : null;
-  if (fRows) {
-    for (const fRow of fRows) {
-      const pKey = normPrincipal(fRow[11]);
-      if (pKey) addList(DATA.cotizacionesMap[pKey]);
-    }
+function getOdooCountForRow(cKey, dKey) {
+  let cnt = cKey ? (DATA.odooCounts[cKey] || 0) : 0;
+  const pLabels = getPrincipalLabels(dKey);
+  for (const p of pLabels) {
+    if (p && p !== cKey) cnt += (DATA.odooCounts[p] || 0);
   }
-  return out;
+  return cnt;
 }
 
 function getPrincipalLabels(dKey) {
@@ -1109,9 +1116,12 @@ allHeaders.forEach((h, i) => {
       sortDir = "asc";
     }
     updateSortIndicators();
-    sortFilteredRows();
     currentPage = 1;
-    renderTable();
+    if (sortCol >= 16 && sortCol <= 18) {
+      renderTable();
+    } else {
+      loadPage();
+    }
   });
   tableHead.appendChild(th);
 });
@@ -1160,10 +1170,10 @@ function sortFilteredRows() {
   });
 }
 
-let filteredRows = [];
 let currentPage = 1;
 let pageSize = 100;
-let selectedRowRef = null;
+let selectedRowId = null;
+let activeFetchController = null;
 
 const searchInput = document.getElementById("searchInput");
 const dateFromInput = document.getElementById("dateFrom");
@@ -1185,59 +1195,102 @@ const pageInfo = document.getElementById("pageInfo");
 const prevBtn = document.getElementById("prevBtn");
 const nextBtn = document.getElementById("nextBtn");
 
-function applyFilters() {
-  const q = searchInput.value.trim().toUpperCase();
-  const dFrom = dateFromInput.value;
-  const dTo = dateToInput.value;
-  const st = statusFilter.value;
-  const cf = cotFilter.value;
-  const cq = cotSearchInput.value.trim().toUpperCase();
-  const lf = linkFilter.value;
-  const dMinRaw = diffMinInput.value.trim();
-  const dMaxRaw = diffMaxInput.value.trim();
-  const hasMin = dMinRaw !== "" && !Number.isNaN(Number(dMinRaw));
-  const hasMax = dMaxRaw !== "" && !Number.isNaN(Number(dMaxRaw));
-  const dMin = hasMin ? Number(dMinRaw) : 0;
-  const dMax = hasMax ? Number(dMaxRaw) : 0;
-  const pf = procFilter.value;
+async function loadPage() {
+  if (activeFetchController) activeFetchController.abort();
+  activeFetchController = new AbortController();
+  const signal = activeFetchController.signal;
 
-  filteredRows = DATA.cRows.filter(r => {
-    if (dFrom || dTo) {
-      const iso = toIsoDate(r[2]);
-      if (!iso) return false;
-      if (dFrom && iso < dFrom) return false;
-      if (dTo && iso > dTo) return false;
+  const start = (currentPage - 1) * pageSize;
+  const end = start + pageSize - 1;
+  filteredBadge.textContent = "Consultando...";
+  statsText.textContent = "Cargando página desde Supabase...";
+  prevBtn.disabled = true;
+  nextBtn.disabled = true;
+
+  try {
+    const qs = buildConsulta1Query();
+    const { rows, total } = await fetchConsulta1Range(qs, start, end, true, signal);
+    DATA.totalFiltered = total ?? rows.length;
+    const totalPages = Math.max(1, Math.ceil(DATA.totalFiltered / pageSize));
+    if (currentPage > totalPages && DATA.totalFiltered > 0) {
+      currentPage = totalPages;
+      return loadPage();
     }
-    if (st && String(r[7] || "").trim() !== st) return false;
-    if (cf === "__NONE__" && !isNoCot(r[5])) return false;
-    if (cf === "__HAS__" && isNoCot(r[5])) return false;
-    if (cq && !String(r[5] || "").trim().toUpperCase().includes(cq)) return false;
-    if (pf === "true" && !r._procesado) return false;
-    if (pf === "false" && r._procesado) return false;
-    const dKey = normDoc(r[3]);
-    const cKey = normName(r[6]);
-    const hasFact = Boolean(dKey && DATA.factMap[dKey]);
-    const hasAnt = Boolean(cKey && DATA.anticiposMap[cKey]);
-    if (lf === "fact" && !hasFact) return false;
-    if (lf === "ant" && !hasAnt) return false;
-    if (lf === "both" && !(hasFact && hasAnt)) return false;
-    if (hasMin || hasMax) {
-      const factAbs = getFactAbsTotal(dKey);
-      const antAbs = getAntAbsTotal(cKey);
-      const diff = (factAbs !== null || antAbs !== null) ? (factAbs || 0) - (antAbs || 0) : null;
-      if (diff === null) return false;
-      if (hasMin && diff < dMin) return false;
-      if (hasMax && diff > dMax) return false;
+
+    DATA.pageRows = rows.map(obj => {
+      const row = C_COLS.map((col, idx) => {
+        const v = obj[col];
+        if (v === null || v === undefined) return "";
+        if (idx === 2) return fmtDisplayDate(v);
+        return v;
+      });
+      row._id = obj.id;
+      row._procesado = Boolean(obj.procesado);
+      DATA.cById.set(obj.id, row);
+      return row;
+    });
+
+    const docsSet = new Set();
+    const cliSet = new Set();
+    for (const r of DATA.pageRows) {
+      const dk = normDoc(r[3]);
+      const ck = normName(r[6]);
+      if (dk) docsSet.add(dk);
+      if (ck) cliSet.add(ck);
     }
-    if (q) {
-      const hay = r.join(" ").toUpperCase();
-      if (!hay.includes(q)) return false;
+
+    DATA.factMap = Object.create(null);
+    DATA.antSummary = Object.create(null);
+    DATA.odooCounts = Object.create(null);
+
+    if (docsSet.size || cliSet.size) {
+      const details = await callRpc("get_consulta1_page_details", {
+        p_docs: Array.from(docsSet),
+        p_clients: Array.from(cliSet)
+      }, signal);
+
+      const extraPrincipals = new Set();
+      for (const fObj of (details.fact_rows || [])) {
+        const row = F_COLS.map((col, idx) => {
+          const v = fObj[col];
+          if (v === null || v === undefined) return "";
+          if (idx === 5) return fmtDisplayDate(v);
+          return v;
+        });
+        const dk = fObj._dkey || normDoc(row[6]);
+        if (dk) {
+          if (!DATA.factMap[dk]) DATA.factMap[dk] = [];
+          DATA.factMap[dk].push(row);
+        }
+        const pk = normPrincipal(row[11]);
+        if (pk && !cliSet.has(pk)) extraPrincipals.add(pk);
+      }
+
+      DATA.antSummary = details.ant_summary || Object.create(null);
+      DATA.odooCounts = details.odoo_counts || Object.create(null);
+
+      if (extraPrincipals.size > 0) {
+        const extraDetails = await callRpc("get_consulta1_page_details", {
+          p_docs: [],
+          p_clients: Array.from(extraPrincipals)
+        }, signal);
+        Object.assign(DATA.odooCounts, extraDetails.odoo_counts || {});
+      }
     }
-    return true;
-  });
-  sortFilteredRows();
+
+    renderTable();
+  } catch (err) {
+    if (err.name === "AbortError") return;
+    console.error(err);
+    filteredBadge.textContent = "Error de conexión";
+    statsText.textContent = err.message || "No se pudieron cargar los datos de Supabase.";
+    tableBody.innerHTML = `<tr><td colspan="${allHeaders.length}" style="text-align:center;padding:32px;color:#991b1b;">Error al cargar datos desde Supabase: ${esc(err.message)}</td></tr>`;
+  }
+}
+
+function applyFilters() {
   currentPage = 1;
-  renderTable();
+  loadPage();
 }
 
 function renderStatusBadge(val) {
@@ -1250,16 +1303,51 @@ function renderStatusBadge(val) {
 }
 
 function renderTable() {
-  const total = filteredRows.length;
+  const lf = linkFilter.value;
+  const dMinRaw = diffMinInput.value.trim();
+  const dMaxRaw = diffMaxInput.value.trim();
+  const hasMin = dMinRaw !== "" && !Number.isNaN(Number(dMinRaw));
+  const hasMax = dMaxRaw !== "" && !Number.isNaN(Number(dMaxRaw));
+  const dMin = hasMin ? Number(dMinRaw) : 0;
+  const dMax = hasMax ? Number(dMaxRaw) : 0;
+
+  let slice = DATA.pageRows.filter(r => {
+    const dKey = normDoc(r[3]);
+    const cKey = normName(r[6]);
+    const hasFact = Boolean(dKey && DATA.factMap[dKey]);
+    const hasAnt = Boolean(cKey && DATA.antSummary[cKey]);
+    if (lf === "fact" && !hasFact) return false;
+    if (lf === "ant" && !hasAnt) return false;
+    if (lf === "both" && !(hasFact && hasAnt)) return false;
+    if (hasMin || hasMax) {
+      const factAbs = getFactAbsTotal(dKey);
+      const antAbs = getAntAbsTotal(cKey);
+      const diff = (factAbs !== null || antAbs !== null) ? (factAbs || 0) - (antAbs || 0) : null;
+      if (diff === null) return false;
+      if (hasMin && diff < dMin) return false;
+      if (hasMax && diff > dMax) return false;
+    }
+    return true;
+  });
+
+  if (sortCol >= 16 && sortCol <= 18) {
+    const dir = sortDir === "asc" ? 1 : -1;
+    slice = slice.slice().sort((a, b) => {
+      const va = getSortValue(a, sortCol);
+      const vb = getSortValue(b, sortCol);
+      if (va === null && vb === null) return 0;
+      if (va === null) return 1;
+      if (vb === null) return -1;
+      return (va - vb) * dir;
+    });
+  }
+
+  const total = DATA.totalFiltered;
   const totalPages = Math.max(1, Math.ceil(total / pageSize));
-  if (currentPage > totalPages) currentPage = totalPages;
-
   const start = (currentPage - 1) * pageSize;
-  const slice = filteredRows.slice(start, start + pageSize);
 
-  const html = slice.map((r, sIdx) => {
-    const absIdx = start + sIdx;
-    const isSel = selectedRowRef === r ? ' class="selected-row"' : '';
+  const html = slice.map(r => {
+    const isSel = selectedRowId === r._id ? ' class="selected-row"' : '';
     const dKey = normDoc(r[3]);
     const cKey = normName(r[6]);
     const cells = r.map((val, idx) => {
@@ -1270,11 +1358,11 @@ function renderTable() {
         }
       }
       if (idx === 6) {
-        const antMatches = cKey ? DATA.anticiposMap[cKey] : null;
-        const odooMatches = getOdooRowsForRow(cKey, dKey);
-        const totalCnt = (antMatches ? antMatches.length : 0) + odooMatches.length;
+        const antCnt = cKey && DATA.antSummary[cKey] ? DATA.antSummary[cKey].count : 0;
+        const odooCnt = getOdooCountForRow(cKey, dKey);
+        const totalCnt = antCnt + odooCnt;
         if (totalCnt > 0) {
-          return `<td><button class="link-btn client-btn" data-type="ant" data-key="${esc(cKey)}" data-dkey="${esc(dKey)}" data-cot="${esc(r[5] ?? "")}">${esc(val)} (${antMatches ? antMatches.length : 0} / ${odooMatches.length})</button></td>`;
+          return `<td><button class="link-btn client-btn" data-type="ant" data-key="${esc(cKey)}" data-dkey="${esc(dKey)}" data-cot="${esc(r[5] ?? "")}">${esc(val)} (${antCnt} / ${odooCnt})</button></td>`;
         }
       }
       if (idx === 7) return `<td>${renderStatusBadge(val)}</td>`;
@@ -1302,15 +1390,12 @@ function renderTable() {
         </label>
       </td>
     `;
-    return `<tr data-idx="${absIdx}"${isSel}>${cells}${extraCells}</tr>`;
+    return `<tr data-id="${r._id}"${isSel}>${cells}${extraCells}</tr>`;
   }).join("");
 
   tableBody.innerHTML = html || `<tr><td colspan="${allHeaders.length}" style="text-align:center;padding:24px;color:#64748b;">No se encontraron registros con los filtros actuales.</td></tr>`;
-  const isFiltered = total !== DATA.cRows.length;
-  filteredBadge.textContent = isFiltered
-    ? `${total.toLocaleString("es-VE")} de ${DATA.cRows.length.toLocaleString("es-VE")} registros`
-    : `${total.toLocaleString("es-VE")} registros`;
-  statsText.textContent = `Mostrando ${total ? start + 1 : 0}–${Math.min(start + pageSize, total)} de ${total.toLocaleString("es-VE")} registros (Total: ${DATA.cRows.length.toLocaleString("es-VE")})`;
+  filteredBadge.textContent = `${total.toLocaleString("es-VE")} registros`;
+  statsText.textContent = `Mostrando ${total ? start + 1 : 0}–${Math.min(start + slice.length, total)} de ${total.toLocaleString("es-VE")} registros`;
   pageInfo.textContent = `Página ${currentPage} de ${totalPages}`;
   prevBtn.disabled = currentPage <= 1;
   nextBtn.disabled = currentPage >= totalPages;
@@ -1670,17 +1755,59 @@ function renderOdooModalTable() {
   });
 }
 
-function openConsultaPagosModal(cKey, dKey = "", cotVal = "") {
-  const baseSapRows = DATA.anticiposMap[cKey] || [];
-  const baseOdooRows = getOdooRowsForRow(cKey, dKey);
+function mapSapObjToRow(obj) {
+  const row = A_COLS.map((col, idx) => {
+    const v = obj[col];
+    if (v === null || v === undefined) return "";
+    if (idx === 9 || idx === 10) return fmtDisplayDate(v);
+    return v;
+  });
+  row._id = obj.id;
+  row._procesado = Boolean(obj.procesado);
+  DATA.aById.set(obj.id, row);
+  return row;
+}
+
+function mapOdooObjToRow(obj) {
+  return COT_COLS.map((col, idx) => {
+    const v = obj[col];
+    if (v === null || v === undefined) return "";
+    if (COT_DATE_IDXS.has(idx)) return fmtDisplayDate(v);
+    return v;
+  });
+}
+
+async function openConsultaPagosModal(cKey, dKey = "", cotVal = "") {
   const principalLabels = getPrincipalLabels(dKey);
+  const modalEl = document.getElementById("Consulta_Pagos");
+  if (modalEl) modalEl.classList.add("modal-wide");
+
+  const hasCot = !isNoCot(cotVal);
+  const cotDisplay = hasCot ? String(cotVal).trim() : "Sin cotización";
+  modalTitle.textContent = `Consulta_Pagos — ${cKey || "Cliente"}`;
+  modalSubtitle.textContent = "Cargando PAGOS SAP y PAGOS ODOO desde Supabase...";
+  modalBody.innerHTML = `<div style="text-align:center;padding:48px;color:#64748b;font-size:14px;">Consultando pagos en Supabase...</div>`;
+  modalBackdrop.dataset.antKey = cKey;
+  modalBackdrop.classList.add("open");
+
+  let rpcRes;
+  try {
+    rpcRes = await callRpc("get_consulta_pagos_data", {
+      p_client_norm: cKey || "",
+      p_principal_norms: principalLabels
+    });
+  } catch (err) {
+    modalBody.innerHTML = `<div style="text-align:center;padding:48px;color:#991b1b;">Error al cargar pagos: ${esc(err.message)}</div>`;
+    return;
+  }
+
+  const baseSapRows = (rpcRes.sap_rows || []).map(mapSapObjToRow);
+  const baseOdooRows = (rpcRes.odoo_rows || []).map(mapOdooObjToRow);
   const sampleSap = baseSapRows[0] || [];
   const sampleOdoo = baseOdooRows[0] || [];
   const cod = sampleSap[0] || "";
   const nom = sampleSap[1] || sampleOdoo[4] || cKey;
   const rif = sampleSap[2] || sampleOdoo[5] || "";
-  const hasCot = !isNoCot(cotVal);
-  const cotDisplay = hasCot ? String(cotVal).trim() : "Sin cotización";
 
   const principalInfo = principalLabels.length ? ` | Cliente Principal: ${principalLabels.join(", ")}` : "";
   const baseSapCritText = `<code>nombre_cliente = "${esc(cKey || "N/D")}"</code>`;
@@ -1713,9 +1840,6 @@ function openConsultaPagosModal(cKey, dKey = "", cotVal = "") {
     selectedOdooIdx: null,
     subtitleBase: ""
   };
-
-  const modalEl = document.getElementById("Consulta_Pagos");
-  if (modalEl) modalEl.classList.add("modal-wide");
 
   modalTitle.textContent = `Consulta_Pagos — ${nom}`;
 
@@ -1873,7 +1997,7 @@ function openConsultaPagosModal(cKey, dKey = "", cotVal = "") {
     renderOdooModalTable();
   };
 
-  const applyModalCotFilter = rawQ => {
+  const applyModalCotFilter = async rawQ => {
     if (!modalState) return;
     const q = String(rawQ || "").trim().toUpperCase();
     modalState.selectedSapIdx = null;
@@ -1889,44 +2013,22 @@ function openConsultaPagosModal(cKey, dKey = "", cotVal = "") {
       return;
     }
 
-    const invClients = new Set();
-    let invCount = 0;
-    for (const r of DATA.cRows) {
-      const c1 = String(r[5] || "").trim().toUpperCase();
-      const c2 = String(r[10] || "").trim().toUpperCase();
-      if (c1.includes(q) || c2.includes(q)) {
-        invCount++;
-        const ck = normName(r[6]);
-        if (ck) invClients.add(ck);
-      }
+    document.getElementById("sapPanelCount").textContent = "Consultando...";
+    document.getElementById("odooPanelCount").textContent = "Consultando...";
+    try {
+      const cotRes = await callRpc("get_consulta_pagos_by_cot", { p_cot: q });
+      modalState.sapRows = (cotRes.sap_rows || []).map(mapSapObjToRow);
+      modalState.odooRows = (cotRes.odoo_rows || []).map(mapOdooObjToRow);
+      modalState.criteria.cotVal = q;
+      const invCount = cotRes.inv_count || 0;
+      const cliCount = cotRes.client_count || 0;
+      modalState.subtitleBase = `Filtro global Cotización: ${q} (${invCount} factura(s) en Consulta1, ${cliCount} cliente(s))`;
+      document.getElementById("sapCritSpan").innerHTML = `<code>Clientes de ${invCount} factura(s) con cotización "${esc(q)}" (${cliCount} cliente(s))</code>`;
+      document.getElementById("odooCritSpan").innerHTML = `<code>cotizacion incluye "${esc(q)}"</code>`;
+      refreshModalData();
+    } catch (err) {
+      alert("Error al filtrar por cotización en Supabase: " + (err.message || err));
     }
-
-    const sapSeen = new Set();
-    const filteredSap = [];
-    for (const ck of invClients) {
-      const list = DATA.anticiposMap[ck];
-      if (!list) continue;
-      for (const row of list) {
-        if (!sapSeen.has(row)) {
-          sapSeen.add(row);
-          filteredSap.push(row);
-        }
-      }
-    }
-
-    const filteredOdoo = DATA.allCotRows.filter(row => {
-      const oc1 = String(row[2] || "").trim().toUpperCase();
-      const oc2 = String(row[34] || "").trim().toUpperCase();
-      return oc1.includes(q) || oc2.includes(q);
-    });
-
-    modalState.sapRows = filteredSap;
-    modalState.odooRows = filteredOdoo;
-    modalState.criteria.cotVal = q;
-    modalState.subtitleBase = `Filtro global Cotización: ${q} (${invCount} factura(s) en Consulta1, ${invClients.size} cliente(s))`;
-    document.getElementById("sapCritSpan").innerHTML = `<code>Clientes de ${invCount} factura(s) con cotización "${esc(q)}" (${invClients.size} cliente(s))</code>`;
-    document.getElementById("odooCritSpan").innerHTML = `<code>cotizacion incluye "${esc(q)}"</code>`;
-    refreshModalData();
   };
 
   const modalCotInput = document.getElementById("modalCotFilterInput");
@@ -2012,13 +2114,12 @@ function openConsultaPagosModal(cKey, dKey = "", cotVal = "") {
 }
 
 tableBody.addEventListener("click", e => {
-  const tr = e.target.closest("tr[data-idx]");
+  const tr = e.target.closest("tr[data-id]");
   if (tr) {
     const prev = tableBody.querySelector("tr.selected-row");
     if (prev) prev.classList.remove("selected-row");
     tr.classList.add("selected-row");
-    const idx = Number(tr.dataset.idx);
-    if (!Number.isNaN(idx)) selectedRowRef = filteredRows[idx] || null;
+    selectedRowId = Number(tr.dataset.id);
   }
 
   const btn = e.target.closest("button.link-btn");
@@ -2039,7 +2140,7 @@ document.addEventListener("keydown", e => { if (e.key === "Escape") closeModal()
 let searchTimer;
 searchInput.addEventListener("input", () => {
   clearTimeout(searchTimer);
-  searchTimer = setTimeout(applyFilters, 180);
+  searchTimer = setTimeout(applyFilters, 250);
 });
 dateFromInput.addEventListener("change", applyFilters);
 dateToInput.addEventListener("change", applyFilters);
@@ -2047,16 +2148,16 @@ statusFilter.addEventListener("change", applyFilters);
 cotFilter.addEventListener("change", applyFilters);
 cotSearchInput.addEventListener("input", () => {
   clearTimeout(searchTimer);
-  searchTimer = setTimeout(applyFilters, 180);
+  searchTimer = setTimeout(applyFilters, 250);
 });
-linkFilter.addEventListener("change", applyFilters);
+linkFilter.addEventListener("change", renderTable);
 diffMinInput.addEventListener("input", () => {
   clearTimeout(searchTimer);
-  searchTimer = setTimeout(applyFilters, 180);
+  searchTimer = setTimeout(renderTable, 180);
 });
 diffMaxInput.addEventListener("input", () => {
   clearTimeout(searchTimer);
-  searchTimer = setTimeout(applyFilters, 180);
+  searchTimer = setTimeout(renderTable, 180);
 });
 procFilter.addEventListener("change", applyFilters);
 clearFiltersBtn.addEventListener("click", () => {
@@ -2075,10 +2176,10 @@ clearFiltersBtn.addEventListener("click", () => {
 pageSizeSelect.addEventListener("change", () => {
   pageSize = Number(pageSizeSelect.value);
   currentPage = 1;
-  renderTable();
+  loadPage();
 });
-prevBtn.addEventListener("click", () => { if (currentPage > 1) { currentPage--; renderTable(); } });
-nextBtn.addEventListener("click", () => { currentPage++; renderTable(); });
+prevBtn.addEventListener("click", () => { if (currentPage > 1) { currentPage--; loadPage(); } });
+nextBtn.addEventListener("click", () => { currentPage++; loadPage(); });
 
 async function updateProcesado(table, id, checked) {
   const res = await fetch(`${SUPABASE_URL}/rest/v1/${table}?id=eq.${id}`, {
@@ -2113,13 +2214,11 @@ document.addEventListener("change", async e => {
     if (row) row._procesado = checked;
     if (label) label.classList.toggle("is-checked", checked);
     if (span) span.textContent = checked ? "Sí" : "No";
-    if (table === "anticipos_unificado") {
+    if (table === "anticipos_unificado" && modalState && modalState.sapRows) {
       const cntEl = document.getElementById("modalProcCount");
-      const cKey = modalBackdrop.dataset.antKey;
-      const rows = cKey ? (DATA.anticiposMap[cKey] || []) : [];
-      if (cntEl && rows.length) {
-        const proc = rows.filter(r => r._procesado).length;
-        cntEl.textContent = `${proc} / ${rows.length}`;
+      if (cntEl) {
+        const proc = modalState.sapRows.filter(r => r._procesado).length;
+        cntEl.textContent = `${proc} / ${modalState.sapRows.length}`;
       }
     }
   } catch (err) {
@@ -2131,113 +2230,15 @@ document.addEventListener("change", async e => {
 });
 
 async function init() {
-  try {
-    const progress = { c: [0, 0], f: [0, 0], a: [0, 0], o: [0, 0] };
-    const updateLoadText = () => {
-      const done = progress.c[0] + progress.f[0] + progress.a[0] + progress.o[0];
-      const tot = progress.c[1] + progress.f[1] + progress.a[1] + progress.o[1];
-      const pct = tot ? Math.min(100, Math.round((done / tot) * 100)) : 0;
-      filteredBadge.textContent = `Cargando... ${pct}%`;
-      statsText.textContent = `Descargando desde Supabase: Consulta1 (${progress.c[0].toLocaleString("es-VE")}), Facturación (${progress.f[0].toLocaleString("es-VE")}), Pagos SAP (${progress.a[0].toLocaleString("es-VE")}), Pagos Odoo (${progress.o[0].toLocaleString("es-VE")})...`;
-    };
-
-    const [cObjs, fObjs, aObjs, oObjs] = await Promise.all([
-      fetchAllTable("consulta1", ["id", ...C_COLS, "procesado"], (d, t) => { progress.c = [d, t]; updateLoadText(); }),
-      fetchAllTable("reporte_fact_unificado_2025", F_COLS, (d, t) => { progress.f = [d, t]; updateLoadText(); }),
-      fetchAllTable("anticipos_unificado", ["id", ...A_COLS, "procesado"], (d, t) => { progress.a = [d, t]; updateLoadText(); }),
-      fetchAllTable("cotizaciones_unificado", COT_COLS, (d, t) => { progress.o = [d, t]; updateLoadText(); })
-    ]);
-
-    DATA.cRows = cObjs.map(obj => {
-      const row = C_COLS.map((col, idx) => {
-        const v = obj[col];
-        if (v === null || v === undefined) return "";
-        if (idx === 2) return fmtDisplayDate(v);
-        return v;
-      });
-      row._id = obj.id;
-      row._procesado = Boolean(obj.procesado);
-      DATA.cById.set(obj.id, row);
-      return row;
-    });
-
-    for (const obj of fObjs) {
-      const row = F_COLS.map((col, idx) => {
-        const v = obj[col];
-        if (v === null || v === undefined) return "";
-        if (idx === 5) return fmtDisplayDate(v);
-        return v;
-      });
-      const dKey = normDoc(row[6]);
-      if (dKey) {
-        if (!DATA.factMap[dKey]) DATA.factMap[dKey] = [];
-        DATA.factMap[dKey].push(row);
-      }
-    }
-
-    for (const obj of aObjs) {
-      const row = A_COLS.map((col, idx) => {
-        const v = obj[col];
-        if (v === null || v === undefined) return "";
-        if (idx === 9 || idx === 10) return fmtDisplayDate(v);
-        return v;
-      });
-      row._id = obj.id;
-      row._procesado = Boolean(obj.procesado);
-      DATA.aById.set(obj.id, row);
-      const cKey = normName(row[1]);
-      if (cKey) {
-        if (!DATA.anticiposMap[cKey]) DATA.anticiposMap[cKey] = [];
-        DATA.anticiposMap[cKey].push(row);
-      }
-    }
-
-    DATA.allCotRows = [];
-    for (const obj of oObjs) {
-      const row = COT_COLS.map((col, idx) => {
-        const v = obj[col];
-        if (v === null || v === undefined) return "";
-        if (COT_DATE_IDXS.has(idx)) return fmtDisplayDate(v);
-        return v;
-      });
-      DATA.allCotRows.push(row);
-      const cKey = normName(row[4]);
-      if (cKey) {
-        if (!DATA.cotizacionesMap[cKey]) DATA.cotizacionesMap[cKey] = [];
-        DATA.cotizacionesMap[cKey].push(row);
-      }
-    }
-
-    const statusSet = new Set();
-    const cotSet = new Set();
-    DATA.cRows.forEach(r => {
-      if (r[7]) statusSet.add(String(r[7]).trim());
-      if (!isNoCot(r[5])) cotSet.add(String(r[5]).trim());
-    });
-    Array.from(statusSet).sort().forEach(st => {
-      const opt = document.createElement("option");
-      opt.value = st;
-      opt.textContent = st;
-      statusFilter.appendChild(opt);
-    });
-    Array.from(cotSet).sort().forEach(ct => {
-      const opt = document.createElement("option");
-      opt.value = ct;
-      cotDatalist.appendChild(opt);
-    });
-
-    if (statusSet.has("NO COMPENSADO")) {
-      statusFilter.value = "NO COMPENSADO";
-    }
-    cotFilter.value = "__HAS__";
-
-    applyFilters();
-  } catch (err) {
-    console.error(err);
-    filteredBadge.textContent = "Error de conexión";
-    statsText.textContent = err.message || "No se pudieron cargar los datos de Supabase.";
-    tableBody.innerHTML = `<tr><td colspan="${allHeaders.length}" style="text-align:center;padding:32px;color:#991b1b;">Error al cargar datos desde Supabase: ${esc(err.message)}</td></tr>`;
-  }
+  ["ANULADO", "COMPENSADO", "NO COMPENSADO"].forEach(st => {
+    const opt = document.createElement("option");
+    opt.value = st;
+    opt.textContent = st;
+    statusFilter.appendChild(opt);
+  });
+  statusFilter.value = "NO COMPENSADO";
+  cotFilter.value = "__HAS__";
+  await loadPage();
 }
 
 const AUTH_STORAGE_KEY = "ac_auth_user";

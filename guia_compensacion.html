@@ -1,0 +1,411 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Guía de Compensación — Manual de Usuario</title>
+  <style>
+    :root {
+      --bg: #f4f6f9;
+      --surface: #ffffff;
+      --border: #dce1e8;
+      --text: #1e293b;
+      --muted: #64748b;
+      --accent: #2563eb;
+      --accent-soft: #eff6ff;
+      --green: #059669;
+      --green-soft: #ecfdf5;
+      --amber: #b45309;
+      --amber-soft: #fffbeb;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.6;
+    }
+    header {
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      padding: 18px 28px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 12px;
+      position: sticky;
+      top: 0;
+      z-index: 20;
+    }
+    header h1 {
+      margin: 0;
+      font-size: 20px;
+      color: var(--text);
+    }
+    header p {
+      margin: 2px 0 0;
+      font-size: 13px;
+      color: var(--muted);
+    }
+    .nav-btn {
+      display: inline-block;
+      padding: 8px 14px;
+      background: var(--accent);
+      color: #fff;
+      text-decoration: none;
+      border-radius: 6px;
+      font-size: 13px;
+      font-weight: 600;
+    }
+    .nav-btn:hover { background: #1d4ed8; }
+    .container {
+      max-width: 1020px;
+      margin: 24px auto;
+      padding: 0 20px 48px;
+    }
+    .toc {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 18px 22px;
+      margin-bottom: 24px;
+    }
+    .toc h2 {
+      margin: 0 0 10px;
+      font-size: 15px;
+      color: var(--accent);
+      text-transform: uppercase;
+      letter-spacing: 0.4px;
+    }
+    .toc ol {
+      margin: 0;
+      padding-left: 20px;
+      columns: 2;
+      column-gap: 28px;
+      font-size: 14px;
+    }
+    .toc li { margin-bottom: 6px; break-inside: avoid; }
+    .toc a { color: var(--text); text-decoration: none; }
+    .toc a:hover { color: var(--accent); text-decoration: underline; }
+    section {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 22px 26px;
+      margin-bottom: 20px;
+    }
+    section h2 {
+      margin: 0 0 12px;
+      font-size: 18px;
+      color: var(--text);
+      border-bottom: 2px solid var(--accent-soft);
+      padding-bottom: 8px;
+    }
+    section h3 {
+      margin: 18px 0 8px;
+      font-size: 15px;
+      color: #0f172a;
+    }
+    p { margin: 8px 0; font-size: 14px; }
+    ul, ol { margin: 8px 0; padding-left: 22px; font-size: 14px; }
+    li { margin-bottom: 6px; }
+    code {
+      background: #f1f5f9;
+      padding: 2px 6px;
+      border-radius: 4px;
+      font-size: 12.5px;
+      color: #0f172a;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin: 12px 0;
+      font-size: 13.5px;
+    }
+    th, td {
+      border: 1px solid var(--border);
+      padding: 8px 10px;
+      text-align: left;
+      vertical-align: top;
+    }
+    th {
+      background: #f8fafc;
+      font-weight: 600;
+      color: #334155;
+    }
+    .callout {
+      padding: 12px 14px;
+      border-radius: 8px;
+      margin: 12px 0;
+      font-size: 13.5px;
+      border-left: 4px solid;
+    }
+    .callout.info {
+      background: var(--accent-soft);
+      border-color: var(--accent);
+    }
+    .callout.tip {
+      background: var(--green-soft);
+      border-color: var(--green);
+    }
+    .callout.warn {
+      background: var(--amber-soft);
+      border-color: var(--amber);
+    }
+    .badge {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 600;
+      background: #e2e8f0;
+      color: #1e293b;
+    }
+    @media (max-width: 700px) {
+      .toc ol { columns: 1; }
+    }
+    @media print {
+      header { position: static; }
+      .nav-btn { display: none; }
+      body { background: #fff; }
+      section, .toc { break-inside: avoid; }
+    }
+  </style>
+</head>
+<body>
+
+<header>
+  <div>
+    <h1>Guía de Compensación</h1>
+    <p>Manual de usuario para la aplicación <strong>EXPEDIENTES REGISTRADOS EN SAP</strong> (<code>index.html</code>)</p>
+  </div>
+  <a href="index.html" class="nav-btn">← Ir a la aplicación</a>
+</header>
+
+<div class="container">
+
+  <nav class="toc">
+    <h2>Contenido</h2>
+    <ol>
+      <li><a href="#intro">1. Propósito de la aplicación</a></li>
+      <li><a href="#login">2. Inicio y cierre de sesión</a></li>
+      <li><a href="#pantalla">3. Vista principal y columnas</a></li>
+      <li><a href="#filtros">4. Filtros y paginación</a></li>
+      <li><a href="#procesado">5. Marcar registros como Procesados</a></li>
+      <li><a href="#modal-factura">6. Modal de Facturación (N° DOCUMENTO)</a></li>
+      <li><a href="#consulta-pagos">7. Modal Consulta_Pagos (PAGOS SAP vs PAGOS ODOO)</a></li>
+      <li><a href="#cruce">8. Cruce automático y criterios de comparación</a></li>
+      <li><a href="#filtro-cot">9. Filtro general por Cotización en el modal</a></li>
+      <li><a href="#odoo-page">10. Acceso a PAGOS REGISTRADOS EN ODOO</a></li>
+    </ol>
+  </nav>
+
+  <section id="intro">
+    <h2>1. Propósito de la aplicación</h2>
+    <p>
+      La aplicación <strong>EXPEDIENTES REGISTRADOS EN SAP</strong> (<code>index.html</code>) permite consultar, filtrar y conciliar los expedientes de ventas/facturación registrados en <strong>SAP</strong> (<code>consulta1</code>) contra:
+    </p>
+    <ul>
+      <li><strong>Facturación</strong> (<code>reporte_fact_unificado_2025</code>): detalle completo de la factura vinculada por número de documento.</li>
+      <li><strong>PAGOS SAP</strong> (<code>anticipos_unificado</code>): pagos y anticipos registrados en SAP asociados al cliente.</li>
+      <li><strong>PAGOS ODOO</strong> (<code>cotizaciones_unificado</code>): pagos y cotizaciones registrados en Odoo asociados al cliente o a la cotización.</li>
+    </ul>
+  </section>
+
+  <section id="login">
+    <h2>2. Inicio y cierre de sesión</h2>
+    <ol>
+      <li>Al abrir <code>index.html</code>, se muestra la ventana modal <strong>Iniciar sesión</strong>.</li>
+      <li>Ingresa tu <strong>Usuario</strong> y <strong>Contraseña</strong> asignados y presiona <strong>Entrar</strong>.</li>
+      <li>Una vez autenticado, tu usuario aparece en la esquina superior derecha junto al botón <strong>Salir</strong>.</li>
+      <li>Para cerrar sesión, haz clic en <strong>Salir</strong>. La sesión también se recuerda localmente mientras no cierres sesión.</li>
+    </ol>
+  </section>
+
+  <section id="pantalla">
+    <h2>3. Vista principal y columnas</h2>
+    <p>La tabla principal muestra los registros paginados de <code>consulta1</code> junto con columnas calculadas de resumen:</p>
+    <table>
+      <thead>
+        <tr>
+          <th>Columna</th>
+          <th>Descripción / Acción</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><strong>Procesado</strong></td>
+          <td>Casilla interactiva para marcar o desmarcar si el expediente ya fue revisado o procesado en Supabase.</td>
+        </tr>
+        <tr>
+          <td><strong>Content.N°</strong> .. <strong>Content.FECHA</strong></td>
+          <td>Número de fila, clase de vehículo y fecha del registro en SAP.</td>
+        </tr>
+        <tr>
+          <td><strong>Content.N° DOCUMENTO</strong></td>
+          <td>Enlace clickeable. Al hacer clic abre el <strong>Modal de Facturación</strong> con el detalle completo de la factura.</td>
+        </tr>
+        <tr>
+          <td><strong>VIM</strong> y <strong>Cotización</strong></td>
+          <td>Serial VIM del vehículo y código de cotización asociado.</td>
+        </tr>
+        <tr>
+          <td><strong>Content.CLIENTE</strong></td>
+          <td>Enlace clickeable. Al hacer clic abre el modal <strong>Consulta_Pagos</strong> para conciliar pagos de SAP y Odoo de ese cliente.</td>
+        </tr>
+        <tr>
+          <td><strong>Content.ESTATUS</strong></td>
+          <td>Estatus de compensación del expediente (por ejemplo, <code>COMPENSADO</code> o <code>NO COMPENSADO</code>).</td>
+        </tr>
+        <tr>
+          <td><strong>Total Factura ($)</strong></td>
+          <td>Monto total de la factura vinculada en dólares (valor absoluto).</td>
+        </tr>
+        <tr>
+          <td><strong>Total Anticipos ($)</strong></td>
+          <td>Suma de montos de los anticipos SAP asociados al cliente.</td>
+        </tr>
+        <tr>
+          <td><strong>Diferencia ($)</strong></td>
+          <td>Diferencia calculada entre <em>Total Factura ($)</em> y <em>Total Anticipos ($)</em>.</td>
+        </tr>
+        <tr>
+          <td><strong>Links (Fact / Ant)</strong></td>
+          <td>Conteo de registros encontrados en Facturación, Anticipos SAP y registros en Odoo.</td>
+        </tr>
+      </tbody>
+    </table>
+    <div class="callout tip">
+      <strong>Ordenamiento:</strong> Puedes hacer clic en cualquier encabezado de la tabla principal para ordenar de forma ascendente o descendente.
+    </div>
+  </section>
+
+  <section id="filtros">
+    <h2>4. Filtros y paginación</h2>
+    <p>En la barra superior dispones de los siguientes controles para acotar los expedientes:</p>
+    <ul>
+      <li><strong>Buscador general:</strong> Busca por número de documento, VIM, cotización o nombre de cliente.</li>
+      <li><strong>Desde / Hasta:</strong> Filtra por rango de fecha según <code>Content.FECHA</code>.</li>
+      <li><strong>Estatus:</strong> Filtra por estatus de compensación. <em>Por defecto inicia en <code>NO COMPENSADO</code>.</em></li>
+      <li><strong>Filtro de cotización:</strong> Permite ver <em>Todas las cotizaciones</em>, <em>Sin cotización</em> o <em>Con cotización</em>. <em>Por defecto inicia en <code>Con cotización</code>.</em></li>
+      <li><strong>Cotización específica:</strong> Permite escribir o elegir una cotización puntual.</li>
+      <li><strong>Vínculos:</strong> Filtra registros que tengan solo factura vinculada, solo anticipos vinculados o ambos.</li>
+      <li><strong>Dif ($) Mín / Máx:</strong> Filtra registros según el rango numérico de la diferencia calculada.</li>
+      <li><strong>Procesado:</strong> Permite filtrar entre <em>Todos</em>, <em>Sí</em> o <em>No</em>.</li>
+      <li><strong>Tamaño de página y navegación:</strong> Selecciona <code>50</code>, <code>100</code> o <code>250</code> registros por página y muévete con los botones <strong>← Anterior</strong> y <strong>Siguiente →</strong>.</li>
+      <li><strong>Limpiar:</strong> Restablece los filtros de búsqueda.</li>
+    </ul>
+  </section>
+
+  <section id="procesado">
+    <h2>5. Marcar registros como Procesados</h2>
+    <p>
+      El campo <strong>Procesado</strong> se guarda directamente en Supabase:
+    </p>
+    <ul>
+      <li>En la <strong>tabla principal</strong>, marca o desmarca la casilla en la primera columna para actualizar el expediente en <code>consulta1</code>.</li>
+      <li>Dentro del modal <strong>Consulta_Pagos</strong>, la primera columna de la tabla <strong>PAGOS SAP</strong> también incluye una casilla <strong>Procesado</strong> para actualizar cada pago individual en <code>anticipos_unificado</code>.</li>
+    </ul>
+  </section>
+
+  <section id="modal-factura">
+    <h2>6. Modal de Facturación (N° DOCUMENTO)</h2>
+    <p>
+      Al hacer clic en el número de documento de la columna <strong>Content.N° DOCUMENTO</strong>, se abre una ventana con todos los campos de la factura registrada en <code>reporte_fact_unificado_2025</code>.
+    </p>
+    <p>
+      El campo <strong>TOTAL FACTURA $</strong> aparece destacado en negrilla y mayor tamaño para facilitar su lectura rápida durante la conciliación.
+    </p>
+  </section>
+
+  <section id="consulta-pagos">
+    <h2>7. Modal Consulta_Pagos (PAGOS SAP vs PAGOS ODOO)</h2>
+    <p>
+      Al hacer clic en el nombre del cliente en <strong>Content.CLIENTE</strong>, se abre el modal <strong>Consulta_Pagos</strong> con dos paneles paralelos:
+    </p>
+    <ul>
+      <li><strong>Panel izquierdo — PAGOS SAP:</strong> Muestra los registros de <code>anticipos_unificado</code> cuyo cliente coincide con el cliente del expediente.</li>
+      <li><strong>Panel derecho — PAGOS ODOO:</strong> Muestra los registros de <code>cotizaciones_unificado</code> cuyo cliente coincide con el cliente SAP <strong>O</strong> con el <em>Cliente Principal</em> de la factura (omitiendo el texto desde la palabra <code>Lote</code> en adelante).</li>
+    </ul>
+    <p>En la parte superior del modal se muestran:</p>
+    <ul>
+      <li>Los <strong>criterios exactos de búsqueda</strong> aplicados en SAP y Odoo, junto con la cotización del expediente en <code>Consulta1</code>.</li>
+      <li><strong>Tarjetas de resumen:</strong> total de registros SAP, suma de Importe ML (VES), suma de Importe ML3 (USD), conteo de Procesados SAP, total de registros Odoo, suma de Monto Total Odoo ($) y total de cruces detectados.</li>
+      <li><strong>Filtros internos y ordenamiento:</strong> cada panel cuenta con su buscador de texto, selector rápido (<em>Todos</em>, <em>Con cruce</em>, <em>Sin cruce</em> y, en SAP, <em>Procesados / No procesados</em>) y ordenamiento por columnas.</li>
+      <li><strong>Resaltado de fila:</strong> al hacer clic sobre cualquier fila de SAP u Odoo, la línea queda sombreada para no perder el foco mientras revisas los montos y referencias.</li>
+    </ul>
+  </section>
+
+  <section id="cruce">
+    <h2>8. Cruce automático y criterios de comparación</h2>
+    <p>
+      Al abrir <strong>Consulta_Pagos</strong>, el sistema compara automáticamente las filas de <strong>PAGOS SAP</strong> contra <strong>PAGOS ODOO</strong> y asigna un <strong>color de fondo compartido</strong> a cada par o grupo que coincide.
+    </p>
+    <p>En la barra superior del cruce puedes activar o desactivar libremente uno, dos o todos los criterios:</p>
+    <table>
+      <thead>
+        <tr>
+          <th>Criterio</th>
+          <th>Campos comparados</th>
+          <th>Regla de comparación</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><strong>Referencia</strong></td>
+          <td><code>Asignación</code> (SAP) vs <code>Referencia</code> (Odoo)</td>
+          <td>Comparación con lógica difusa (tolerante a diferencias menores o prefijos/sufijos).</td>
+        </tr>
+        <tr>
+          <td><strong>Fecha</strong></td>
+          <td><code>Fecha doc.</code> / <code>Fe.contab.</code> (SAP) vs <code>Fecha del pago</code> (Odoo)</td>
+          <td>Coincidencia exacta de fecha normalizada.</td>
+        </tr>
+        <tr>
+          <td><strong>Monto ($)</strong></td>
+          <td><code>Importe en ML3</code> (SAP) vs <code>Monto total ($)</code> (Odoo)</td>
+          <td>Comparación por <strong>valor absoluto</strong> en ambas tablas.</td>
+        </tr>
+        <tr>
+          <td><strong>Cotización</strong></td>
+          <td><code>Texto</code> (SAP) y <code>Cotización</code> (Odoo)</td>
+          <td>Coincidencia con la cotización del expediente seleccionado en <code>Consulta1</code>.</td>
+        </tr>
+      </tbody>
+    </table>
+    <div class="callout info">
+      <strong>Conteo individual por criterio:</strong> Al lado de cada casilla se muestra un contador numérico que indica cuántos cruces se encuentran evaluando ese criterio de forma individual. Las columnas usadas para la comparación aparecen primero (de izquierda a derecha) y resaltadas visualmente, manteniendo <strong>Procesado</strong> como primera columna en <strong>PAGOS SAP</strong>.
+    </div>
+  </section>
+
+  <section id="filtro-cot">
+    <h2>9. Filtro general por Cotización en el modal</h2>
+    <p>
+      En la parte superior de <strong>Consulta_Pagos</strong> existe el campo <strong>Filtro general por Cotización</strong>. Al ingresar o seleccionar una cotización:
+    </p>
+    <ol>
+      <li>El sistema localiza todas las facturas/expedientes en <code>consulta1</code> asociados a esa cotización y obtiene sus clientes.</li>
+      <li>En <strong>PAGOS SAP</strong> muestra los pagos correspondientes a todos esos clientes.</li>
+      <li>En <strong>PAGOS ODOO</strong> muestra todos los pagos asociados directamente a esa cotización.</li>
+    </ol>
+    <p>
+      Puedes usar el botón <strong>Usar [cotización]</strong> para aplicar rápidamente la cotización de la fila actual, o <strong>Ver solo cliente actual</strong> para volver a la vista original del cliente.
+    </p>
+  </section>
+
+  <section id="odoo-page">
+    <h2>10. Acceso a PAGOS REGISTRADOS EN ODOO</h2>
+    <p>
+      Desde el botón <strong>Cotizaciones Unificado ↗</strong> ubicado en la barra superior de <code>index.html</code> puedes abrir la vista dedicada <a href="cotizaciones.html">cotizaciones.html</a> (<strong>PAGOS REGISTRADOS EN ODOO</strong>), donde es posible consultar la tabla <code>cotizaciones_unificado</code> con paginación, filtros por cotización, cliente y fechas, y exportación a Excel de los registros filtrados.
+    </p>
+    <div class="callout warn">
+      <strong>Atajo rápido:</strong> En cualquiera de los modales de <code>index.html</code> puedes presionar la tecla <code>Esc</code> o el botón <strong>Cerrar (Esc)</strong> para cerrarlo inmediatamente.
+    </div>
+  </section>
+
+</div>
+
+</body>
+</html>
