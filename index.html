@@ -1117,11 +1117,7 @@ allHeaders.forEach((h, i) => {
     }
     updateSortIndicators();
     currentPage = 1;
-    if (sortCol >= 16 && sortCol <= 18) {
-      renderTable();
-    } else {
-      loadPage();
-    }
+    loadPage();
   });
   tableHead.appendChild(th);
 });
@@ -1201,16 +1197,37 @@ async function loadPage() {
   const signal = activeFetchController.signal;
 
   const start = (currentPage - 1) * pageSize;
-  const end = start + pageSize - 1;
   filteredBadge.textContent = "Consultando...";
   statsText.textContent = "Cargando página desde Supabase...";
   prevBtn.disabled = true;
   nextBtn.disabled = true;
 
   try {
-    const qs = buildConsulta1Query();
-    const { rows, total } = await fetchConsulta1Range(qs, start, end, true, signal);
-    DATA.totalFiltered = total ?? rows.length;
+    const dMinRaw = diffMinInput.value.trim();
+    const dMaxRaw = diffMaxInput.value.trim();
+    const diffMin = dMinRaw !== "" && !Number.isNaN(Number(dMinRaw)) ? Number(dMinRaw) : null;
+    const diffMax = dMaxRaw !== "" && !Number.isNaN(Number(dMaxRaw)) ? Number(dMaxRaw) : null;
+
+    const pageRes = await callRpc("get_consulta1_page", {
+      p_search: searchInput.value.trim(),
+      p_date_from: dateFromInput.value || null,
+      p_date_to: dateToInput.value || null,
+      p_status: statusFilter.value || "",
+      p_cot_filter: cotFilter.value || "",
+      p_cot_search: cotSearchInput.value.trim(),
+      p_link_filter: linkFilter.value || "",
+      p_diff_min: diffMin,
+      p_diff_max: diffMax,
+      p_proc_filter: procFilter.value || "",
+      p_sort_col: sortCol,
+      p_sort_dir: sortDir,
+      p_limit: pageSize,
+      p_offset: start
+    }, signal);
+
+    const rows = pageRes.rows || [];
+    const total = pageRes.total ?? rows.length;
+    DATA.totalFiltered = total;
     const totalPages = Math.max(1, Math.ceil(DATA.totalFiltered / pageSize));
     if (currentPage > totalPages && DATA.totalFiltered > 0) {
       currentPage = totalPages;
@@ -1303,45 +1320,7 @@ function renderStatusBadge(val) {
 }
 
 function renderTable() {
-  const lf = linkFilter.value;
-  const dMinRaw = diffMinInput.value.trim();
-  const dMaxRaw = diffMaxInput.value.trim();
-  const hasMin = dMinRaw !== "" && !Number.isNaN(Number(dMinRaw));
-  const hasMax = dMaxRaw !== "" && !Number.isNaN(Number(dMaxRaw));
-  const dMin = hasMin ? Number(dMinRaw) : 0;
-  const dMax = hasMax ? Number(dMaxRaw) : 0;
-
-  let slice = DATA.pageRows.filter(r => {
-    const dKey = normDoc(r[3]);
-    const cKey = normName(r[6]);
-    const hasFact = Boolean(dKey && DATA.factMap[dKey]);
-    const hasAnt = Boolean(cKey && DATA.antSummary[cKey]);
-    if (lf === "fact" && !hasFact) return false;
-    if (lf === "ant" && !hasAnt) return false;
-    if (lf === "both" && !(hasFact && hasAnt)) return false;
-    if (hasMin || hasMax) {
-      const factAbs = getFactAbsTotal(dKey);
-      const antAbs = getAntAbsTotal(cKey);
-      const diff = (factAbs !== null || antAbs !== null) ? (factAbs || 0) - (antAbs || 0) : null;
-      if (diff === null) return false;
-      if (hasMin && diff < dMin) return false;
-      if (hasMax && diff > dMax) return false;
-    }
-    return true;
-  });
-
-  if (sortCol >= 16 && sortCol <= 18) {
-    const dir = sortDir === "asc" ? 1 : -1;
-    slice = slice.slice().sort((a, b) => {
-      const va = getSortValue(a, sortCol);
-      const vb = getSortValue(b, sortCol);
-      if (va === null && vb === null) return 0;
-      if (va === null) return 1;
-      if (vb === null) return -1;
-      return (va - vb) * dir;
-    });
-  }
-
+  const slice = DATA.pageRows;
   const total = DATA.totalFiltered;
   const totalPages = Math.max(1, Math.ceil(total / pageSize));
   const start = (currentPage - 1) * pageSize;
@@ -2150,14 +2129,14 @@ cotSearchInput.addEventListener("input", () => {
   clearTimeout(searchTimer);
   searchTimer = setTimeout(applyFilters, 250);
 });
-linkFilter.addEventListener("change", renderTable);
+linkFilter.addEventListener("change", applyFilters);
 diffMinInput.addEventListener("input", () => {
   clearTimeout(searchTimer);
-  searchTimer = setTimeout(renderTable, 180);
+  searchTimer = setTimeout(applyFilters, 250);
 });
 diffMaxInput.addEventListener("input", () => {
   clearTimeout(searchTimer);
-  searchTimer = setTimeout(renderTable, 180);
+  searchTimer = setTimeout(applyFilters, 250);
 });
 procFilter.addEventListener("change", applyFilters);
 clearFiltersBtn.addEventListener("click", () => {
